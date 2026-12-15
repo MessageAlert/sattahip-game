@@ -1,0 +1,1816 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Sattahip — เกมทดสอบ (คน + บอท)</title>
+<style>
+  /* ===== โทนหาดยามค่ำคืน (PLAN §10.2) ===== */
+  :root { --night:#0a1628; --night2:#11223b; --panel:#15263f; --panel2:#1c3150; --line:#2b4466; --ink:#e8eef6; --muted:#93a6bd; --gold:#f4c95d; --gold2:#ffe9a8; --accent:#4fb3c9; --danger:#ff6b6b; --ok:#6fd39a; --sea:#0e2a47; --sand:#3d3627; --light:#ffe066; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Tahoma","Leelawadee UI","Segoe UI","Segoe UI Emoji",sans-serif; color:var(--ink); background:radial-gradient(ellipse at 50% -20%, #1b3358 0%, var(--night) 60%) fixed; font-size:14px; min-height:100vh; }
+  a { color:var(--gold); }
+  /* แถบบน */
+  header { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:8px 14px; background:rgba(6,14,28,.75); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; backdrop-filter:blur(4px); }
+  header h1 { font-size:19px; margin:0; letter-spacing:.5px; white-space:nowrap; }
+  header h1 small { font-size:12px; color:var(--muted); font-weight:normal; margin-left:4px; }
+  .dawn { flex:1; min-width:140px; max-width:520px; }
+  @media (max-width: 1400px) { header h1 small { display:none; } }
+  .dawn .lbl { display:flex; justify-content:space-between; font-size:11.5px; color:var(--muted); margin-bottom:3px; }
+  .dawn .lbl b { color:var(--ink); }
+  .dawn .track { display:flex; gap:2px; height:12px; border-radius:6px; overflow:hidden; background:#081120; padding:2px; }
+  .dawn .seg { flex:1; border-radius:3px; background:#1a2a44; transition:background .4s; }
+  .dawn .seg.past { background:var(--seg); opacity:.85; }
+  .dawn .seg.now { background:var(--seg); box-shadow:0 0 6px var(--gold); outline:1px solid var(--gold2); }
+  .hstat { display:flex; align-items:center; gap:6px; background:rgba(255,255,255,.06); border:1px solid var(--line); padding:4px 10px; border-radius:14px; white-space:nowrap; }
+  .loss { display:flex; gap:3px; }
+  .loss span { width:18px; height:18px; border-radius:50%; border:1.5px dashed #51698a; display:inline-flex; align-items:center; justify-content:center; font-size:11px; }
+  .loss span.full { border:1.5px solid var(--danger); background:rgba(255,107,107,.18); }
+  header .tools { display:flex; gap:6px; align-items:center; margin-left:auto; }
+  header .tools button, header .tools label { white-space:nowrap; }
+  header .tools button { padding:5px 10px; }
+  header select { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:6px; font:inherit; font-size:12.5px; padding:2px 4px; }
+  /* ผังจอ (PLAN §10.3) */
+  main { display:grid; grid-template-columns:minmax(560px, 1fr) 360px; gap:14px; padding:14px; max-width:1500px; margin:0 auto; }
+  @media (max-width: 1100px) { main { grid-template-columns:1fr; } }
+  .panel { background:linear-gradient(180deg, var(--panel2), var(--panel)); border:1px solid var(--line); border-radius:14px; padding:12px 14px; box-shadow:0 6px 18px rgba(0,0,0,.35); }
+  .panel h2 { font-size:13px; margin:0 0 8px; color:var(--muted); font-weight:normal; letter-spacing:.5px; text-transform:uppercase; }
+  .boardwrap { padding:8px; position:relative; }
+  svg#board { width:100%; height:auto; max-height:calc(100vh - 120px); display:block; border-radius:10px; }
+  .side { display:grid; gap:12px; align-content:start; }
+  .hint { font-size:12px; color:var(--muted); margin-top:6px; text-align:center; }
+  /* ปุ่ม */
+  button { font:inherit; padding:6px 12px; border-radius:9px; border:1px solid var(--line); background:var(--panel2); color:var(--ink); cursor:pointer; transition:background .15s, transform .05s; }
+  button:hover:not(:disabled) { background:#25406a; }
+  button:active:not(:disabled) { transform:translateY(1px); }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  button.primary { background:linear-gradient(180deg, #ffd978, var(--gold)); color:#2a1c00; border-color:#e0b040; font-weight:bold; }
+  button.primary:hover:not(:disabled) { background:linear-gradient(180deg, #ffe39a, #f7d27a); }
+  button.big { font-size:16px; padding:10px 18px; border-radius:12px; }
+  /* ตาปัจจุบัน */
+  #actions { border-color:#3c5d88; }
+  #actions .btns { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+  .turnhead { display:flex; align-items:center; gap:8px; font-size:16px; }
+  .ap { display:inline-flex; gap:4px; margin-left:auto; }
+  .ap i { width:12px; height:12px; border-radius:50%; background:var(--gold); box-shadow:0 0 6px var(--gold); display:inline-block; }
+  .ap i.used { background:#2b3b55; box-shadow:none; }
+  /* ผู้เล่น */
+  .players { display:grid; gap:6px; }
+  .pl { border:1px solid var(--line); border-radius:10px; padding:7px 10px; background:rgba(0,0,0,.15); }
+  .pl.active { border-color:var(--gold); box-shadow:0 0 0 1px var(--gold), 0 0 12px rgba(244,201,93,.25); }
+  .pl .row { display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .pl .nums { display:flex; gap:10px; font-size:12.5px; color:var(--muted); margin-top:3px; }
+  .pl .nums b { color:var(--ink); }
+  .dot { display:inline-block; width:12px; height:12px; border-radius:50%; vertical-align:middle; margin-right:5px; border:1.5px solid #fff; }
+  /* เหตุการณ์ */
+  #recent div { font-size:12.5px; padding:3px 0; border-bottom:1px dashed var(--line); }
+  #recent div:last-child { border-bottom:none; }
+  details.logbox summary { cursor:pointer; color:var(--muted); font-size:12px; margin-top:6px; }
+  #log { height:260px; overflow:auto; font-size:12.5px; background:rgba(0,0,0,.2); border-radius:8px; padding:6px 8px; margin-top:6px; }
+  #log div { border-bottom:1px dashed #24395a; padding:2px 0; }
+  .bust { color:var(--danger); font-weight:bold; }
+  .round { color:var(--gold); font-weight:bold; margin-top:4px; }
+  /* การ์ดข้อมูลหีบ */
+  #chestTip { position:fixed; z-index:15; pointer-events:none; width:270px; background:rgba(13,26,46,.96); border:1px solid var(--gold); border-radius:12px; padding:10px 12px; box-shadow:0 8px 24px rgba(0,0,0,.5); font-size:12.5px; }
+  #chestTip h3 { margin:0 0 4px; font-size:14px; color:var(--gold2); }
+  #chestTip .r { display:flex; justify-content:space-between; gap:8px; padding:2px 0; border-bottom:1px dashed #24395a; }
+  #chestTip .r:last-child { border-bottom:none; }
+  #chestTip .r span:first-child { color:var(--muted); }
+  /* หน้าต่าง */
+  .modal-bg { position:fixed; inset:0; background:rgba(2,8,18,.72); display:flex; align-items:center; justify-content:center; z-index:10; backdrop-filter:blur(2px); }
+  .modal { background:linear-gradient(180deg, #1d3354, #132540); border:1px solid #3c5d88; border-radius:16px; padding:18px 20px; width:min(560px, 94vw); max-height:92vh; overflow:auto; box-shadow:0 12px 40px rgba(0,0,0,.6); }
+  .modal h2 { margin-top:0; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; }
+  .grid2 label { display:flex; justify-content:space-between; gap:6px; align-items:center; font-size:13px; }
+  .grid2 input, .grid2 select, .modal input, .modal select { width:110px; font:inherit; background:#0d1b30; color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:3px 5px; }
+  .muted { color:var(--muted); font-size:12px; }
+  table.sum { border-collapse:collapse; width:100%; }
+  table.sum td, table.sum th { border:1px solid var(--line); padding:4px 7px; }
+  .hidden { display:none !important; }
+  #tests div.ok { color:var(--ok); } #tests div.fail { color:var(--danger); font-weight:bold; }
+  code { background:rgba(255,255,255,.08); padding:0 4px; border-radius:4px; }
+  /* หน้าเริ่มเกม (PLAN §10.7) */
+  .start { width:min(620px, 94vw); text-align:center; }
+  .start .logo { font-size:44px; letter-spacing:6px; }
+  .start .title { font-size:34px; font-weight:bold; letter-spacing:4px; color:var(--gold2); text-shadow:0 0 18px rgba(244,201,93,.45); }
+  .start .tag { color:var(--muted); margin:4px 0 16px; }
+  .start .story { text-align:left; background:rgba(0,0,0,.2); border-radius:10px; padding:10px 14px; font-size:13px; line-height:1.6; margin-bottom:14px; }
+  .seat { display:flex; gap:10px; justify-content:center; margin:6px 0 10px; }
+  .seat button { min-width:150px; }
+  .seat button.on { border-color:var(--gold); box-shadow:0 0 0 1px var(--gold); background:#27406a; }
+  .bots { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-bottom:14px; }
+  .bots label { display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--muted); }
+  .bots select { width:130px; }
+  .go { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  details.designer { text-align:left; margin-top:16px; border-top:1px solid var(--line); padding-top:10px; }
+  details.designer summary { cursor:pointer; color:var(--muted); }
+  /* สอนเล่น */
+  #coach { position:fixed; right:14px; bottom:14px; width:min(350px,94vw); background:#fff8df; color:#2a2410; border:2px solid var(--gold); border-radius:14px; padding:12px 16px; z-index:30; box-shadow:0 6px 24px rgba(0,0,0,.5); font-size:14px; }
+  #coach .tuttr { width:100%; border-collapse:collapse; margin:6px 0; font-size:12.5px; } #coach .tuttr td { padding:3px 4px; border-top:1px solid rgba(255,255,255,.08); vertical-align:middle; } #coach .tuttr td:first-child { width:30px; } #coach .tuttr td:nth-child(2) { white-space:nowrap; }
+  #coach .tutsp svg { vertical-align:middle; }
+  #coach button { background:#fff; color:#2a2410; border-color:#c9a84a; }
+  #coach button.primary { background:linear-gradient(180deg, #ffd978, var(--gold)); }
+  #coach .cbtns { display:flex; gap:8px; justify-content:flex-end; margin-top:8px; }
+  #coach .cstep { font-size:12px; color:#7a6a3a; }
+  .pulse { animation: pulse 0.9s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { stroke:#ff5252; stroke-width:1.2px; } 50% { stroke:#ff5252; stroke-width:3.6px; } }
+  @keyframes twinkle { 0%,100% { opacity:.25; } 50% { opacity:.9; } }
+  .star { animation: twinkle 3s ease-in-out infinite; }
+  /* ปุ่มลอยบนกระดาน (PLAN §10.4) */
+  #floatAct { position:absolute; z-index:4; background:rgba(13,26,46,.96); border:1px solid var(--gold); border-radius:12px; padding:8px; display:flex; flex-direction:column; gap:5px; min-width:180px; box-shadow:0 8px 24px rgba(0,0,0,.55); }
+  #floatAct .fh { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:12px; color:var(--gold2); padding:0 2px 2px; }
+  #floatAct .fh button { padding:0 7px; font-size:12px; border-radius:6px; }
+  #floatAct button.fa { display:grid; grid-template-columns:1fr auto; align-items:center; gap:2px 10px; text-align:left; padding:7px 10px; }
+  #floatAct button.fa:hover:not(:disabled) { border-color:var(--gold); }
+  #floatAct button.fa small { grid-column:1 / -1; color:var(--danger); font-size:11px; }
+  .cost { min-width:22px; height:20px; border-radius:10px; background:var(--gold); color:#2a1c00; font-weight:bold; font-size:12px; display:inline-flex; align-items:center; justify-content:center; padding:0 6px; }
+  .cost.lit { background:#ff9f43; box-shadow:0 0 6px #ffd75e; }
+  .cost.lit::before { content:"✨"; font-size:10px; margin-right:2px; }
+  .kbd { font-size:10.5px; border:1px solid currentColor; border-radius:4px; padding:0 4px; margin-left:3px; opacity:.65; font-weight:normal; }
+  button.glow { animation: glow 1s ease-in-out infinite; }
+  @keyframes glow { 0%,100% { box-shadow:0 0 0 0 rgba(244,201,93,0); } 50% { box-shadow:0 0 0 7px rgba(244,201,93,.45); } }
+  /* วงปลายทางบนกระดาน */
+  .mv { cursor:pointer; }
+  .mv .ring { fill:rgba(244,201,93,.22); stroke:#ffd75e; stroke-width:1.2; stroke-dasharray:2.5 1.5; animation: mvp 1.3s ease-in-out infinite; }
+  .mv .gh { opacity:0; transition:opacity .12s; pointer-events:none; }
+  .mv .arw { transition:opacity .12s; pointer-events:none; }
+  .mv:hover .gh { opacity:.95; } .mv:hover .arw { opacity:0; } .mv:hover .ring { fill:rgba(244,201,93,.5); animation:none; }
+  .mv .badge { fill:#f4c95d; stroke:#2a1c00; stroke-width:.4; } .mv .badge.lit { fill:#ff9f43; }
+  .mv.off { cursor:not-allowed; } .mv.off .ring { fill:rgba(120,135,160,.18); stroke:#7f8ea3; animation:none; } .mv.off .badge { fill:#7f8ea3; } .mv.off .arw { fill:#9aa8bb; } .mv.off:hover .gh { opacity:0; } .mv.off:hover .arw { opacity:1; }
+  @keyframes mvp { 0%,100% { stroke-opacity:1; } 50% { stroke-opacity:.35; } }
+  .mvlist { display:grid; gap:3px; margin-top:6px; font-size:12.5px; }
+  .mvlist div { display:flex; gap:6px; align-items:center; } .mvlist div.off { opacity:.5; } .mvlist small { color:var(--danger); }
+  /* ===== แอนิเมชัน (PLAN §10.5) ===== */
+  #fx { position:absolute; inset:0; pointer-events:none; z-index:3; overflow:hidden; }
+  .fx { position:absolute; transform:translate(-50%,-50%); font-size:22px; pointer-events:none; text-shadow:0 0 8px rgba(0,0,0,.6); }
+  .fx.hatch { animation: hatch 1.3s ease-out forwards; }
+  @keyframes hatch { 0% { transform:translate(-50%,-50%) scale(.6) rotate(0); } 20% { transform:translate(-50%,-50%) scale(1.2) rotate(-14deg); } 35% { transform:translate(-50%,-50%) scale(1.2) rotate(14deg); } 50% { transform:translate(-50%,-50%) scale(1.3) rotate(-8deg); opacity:1; } 100% { transform:translate(-50%,-90%) scale(1.8); opacity:0; } }
+  .fx.pop { animation: pop 1.4s ease-out forwards; }
+  @keyframes pop { 0% { transform:translate(-50%,-50%) scale(.3); opacity:0; } 25% { transform:translate(-50%,-50%) scale(1.5); opacity:1; } 100% { transform:translate(-50%,-50%) scale(1); opacity:0; } }
+  .fx.boom { font-size:26px; animation: boom 1.5s ease-out forwards; }
+  @keyframes boom { 0% { transform:translate(-50%,-50%) scale(.2); opacity:0; filter:drop-shadow(0 0 0 #f44); } 20% { transform:translate(-50%,-50%) scale(1.7); opacity:1; filter:drop-shadow(0 0 10px #f44); } 100% { transform:translate(-50%,-140%) scale(1.1); opacity:0; } }
+  .fx.splash { font-size:28px; animation: splash 1.3s ease-out forwards; }
+  @keyframes splash { 0% { transform:translate(-50%,-50%) scale(.4); opacity:0; } 30% { transform:translate(-50%,-60%) scale(1.6); opacity:1; } 100% { transform:translate(-50%,-110%) scale(2.2); opacity:0; } }
+  .fx.coin { font-size:15px; font-weight:bold; color:var(--gold2); background:rgba(0,0,0,.55); border:1px solid var(--gold); border-radius:12px; padding:2px 8px; white-space:nowrap; animation: rise 1.5s ease-out forwards; }
+  @keyframes rise { 0% { transform:translate(-50%,-30%); opacity:0; } 20% { opacity:1; } 100% { transform:translate(-50%,-220%); opacity:0; } }
+  .fxp { position:fixed; z-index:40; pointer-events:none; font-weight:bold; font-size:14px; padding:3px 10px; border-radius:12px; background:rgba(0,0,0,.75); border:1px solid var(--line); color:var(--ink); white-space:nowrap; animation: rise2 1.6s ease-out forwards; }
+  .fxp.gold, .fxp.coin { color:var(--gold2); border-color:var(--gold); } .fxp.bust { color:#fff; background:#a3262a; border-color:var(--danger); } .fxp.stay { border-color:var(--gold); } .fxp.leave { border-color:var(--accent); color:#bfeaf3; }
+  @keyframes rise2 { 0% { transform:translateY(8px) scale(.8); opacity:0; } 15% { transform:translateY(0) scale(1.1); opacity:1; } 80% { opacity:1; } 100% { transform:translateY(-22px); opacity:0; } }
+  .banner { position:absolute; left:50%; top:14px; transform:translate(-50%,-20px); opacity:0; z-index:5; pointer-events:none; max-width:86%; text-align:center; background:rgba(10,20,38,.92); border:1px solid var(--gold); color:var(--ink); padding:9px 18px; border-radius:14px; font-size:15px; box-shadow:0 8px 24px rgba(0,0,0,.5); transition:opacity .25s, transform .25s; }
+  .banner.show { opacity:1; transform:translate(-50%,0); }
+  .banner small { color:var(--muted); font-size:12px; }
+  .banner.gold { border-color:var(--gold); color:var(--gold2); } .banner.bust { background:rgba(110,18,24,.95); border-color:var(--danger); font-size:17px; } .banner.calm { border-color:var(--accent); } .banner.dawn { background:linear-gradient(90deg, #5a3d7a, #d88a4a); border-color:#ffd59a; font-size:17px; }
+  .flip { position:absolute; left:50%; top:50%; width:170px; height:220px; margin:-110px 0 0 -85px; perspective:800px; z-index:6; pointer-events:none; opacity:0; transform:scale(.6); transition:opacity .2s, transform .25s; }
+  .flip.show { opacity:1; transform:scale(1); }
+  .flip .inner { position:relative; width:100%; height:100%; transition:transform .45s; transform-style:preserve-3d; }
+  .flip.turned .inner { transform:rotateY(180deg); }
+  .flip .back, .flip .front { position:absolute; inset:0; border-radius:14px; backface-visibility:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; box-shadow:0 10px 30px rgba(0,0,0,.6); }
+  .flip .back { background:repeating-linear-gradient(45deg, #1c3150, #1c3150 8px, #23406a 8px, #23406a 16px); border:2px solid var(--gold); font-size:48px; }
+  .flip .back small { font-size:13px; color:var(--gold2); }
+  .flip .front { transform:rotateY(180deg); background:linear-gradient(180deg, #fdf6e3, #efe3c2); color:#2a2410; border:2px solid #c9a84a; padding:12px; text-align:center; }
+  .flip .front .ic { font-size:52px; line-height:1; }
+  .flip .front .eff { font-size:12.5px; } .flip .front small { color:#7a6a3a; font-size:11px; }
+  .flip.dup .front { background:linear-gradient(180deg, #ffe1df, #f5b9b4); border-color:#c0392b; }
+  .flip .bustmark { color:#b00020; font-weight:bold; font-size:14px; }
+  main.shake { animation: shake .45s ease-in-out; }
+  @keyframes shake { 0%,100% { transform:translate(0,0); } 20% { transform:translate(-7px,2px); } 40% { transform:translate(6px,-3px); } 60% { transform:translate(-5px,1px); } 80% { transform:translate(4px,0); } }
+  .hstat.hit { animation: hit .8s ease-out; }
+  @keyframes hit { 0% { box-shadow:0 0 0 0 rgba(255,107,107,.9); background:rgba(255,107,107,.45); } 100% { box-shadow:0 0 0 14px rgba(255,107,107,0); } }
+  /* ตาบอท (PLAN §10.6) */
+  .botlog { margin-top:6px; display:grid; gap:3px; font-size:12.5px; max-height:130px; overflow:auto; }
+  .botlog div { padding:3px 6px; border-radius:6px; background:rgba(0,0,0,.18); }
+  .botlog div:last-child { background:rgba(244,201,93,.14); border-left:3px solid var(--gold); }
+  /* อยู่/ถอย */
+  .decide-top { display:flex; gap:12px; margin:10px 0; }
+  .decide-top > div { flex:1; background:rgba(0,0,0,.22); border:1px solid var(--line); border-radius:12px; padding:10px; text-align:center; }
+  .decide-top .big { font-size:30px; font-weight:bold; color:var(--gold2); }
+  .meter { height:12px; border-radius:6px; background:#0b1628; overflow:hidden; margin:6px 0 2px; border:1px solid var(--line); }
+  .meter i { display:block; height:100%; background:linear-gradient(90deg, #6fd39a, #f4c95d 50%, #ff6b6b); }
+  .choice { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  .choice button { padding:12px; font-size:16px; border-radius:12px; text-align:left; }
+  .choice button small { display:block; font-size:12px; font-weight:normal; opacity:.8; margin-top:3px; }
+  /* สรุปจบเกม */
+  .endhead { text-align:center; padding:14px; border-radius:14px; margin:-4px -4px 12px; }
+  .endhead.win { background:linear-gradient(180deg, #ffb35c55, #7a4f9a33); border:1px solid #ffd59a; }
+  .endhead.lose { background:linear-gradient(180deg, #a3262a66, #1c315033); border:1px solid var(--danger); }
+  .endhead h2 { margin:0; font-size:26px; }
+  .podium { display:flex; gap:8px; align-items:flex-end; justify-content:center; margin:12px 0; }
+  .podium .pod { flex:1; max-width:130px; text-align:center; border-radius:10px 10px 4px 4px; padding:8px 4px; background:rgba(255,255,255,.06); border:1px solid var(--line); }
+  .podium .pod.p1 { min-height:120px; border-color:var(--gold); background:rgba(244,201,93,.14); } .podium .pod.p2 { min-height:96px; } .podium .pod.p3 { min-height:80px; } .podium .pod.p4 { min-height:66px; }
+  .podium .pod.out { opacity:.55; border-style:dashed; }
+  .podium .rank { font-size:22px; } .podium .nm { font-weight:bold; margin:3px 0; }
+  .spsaved { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:8px 0; }
+  .spsaved span { display:inline-flex; align-items:center; gap:4px; background:rgba(0,0,0,.2); border-radius:10px; padding:3px 8px; font-size:12.5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🗼 Sattahip <small>คืนเดียวจนรุ่งสาง</small></h1>
+  <div class="dawn" title="14 รอบ จากกลางคืนถึงรุ่งสาง"><div class="lbl"><span>🌙 กลางคืน</span><b id="hdRound">–</b><span>🌅 รุ่งสาง</span></div><div class="track" id="dawnTrack"></div></div>
+  <div class="hstat" title="ลูกเต่าที่เสีย — ครบแล้วแพ้ทั้งโต๊ะ">💀 <span class="loss" id="hdLost"></span></div>
+  <div class="hstat" title="ลูกเต่าที่ลงทะเลแล้ว">🌊 ลงทะเล <b id="hdSaved">0</b></div>
+  <div class="hstat" id="hdLight" title="ทางที่แสงประภาคารส่องรอบนี้">✨ –</div>
+  <div class="tools">
+    <label class="muted" title="แอนิเมชันช่วงสำคัญ (ฟัก · เปิดการ์ด · สมบัติ · พัง · แสงหมุน)"><input type="checkbox" id="animOn" checked> ✨ แอนิเมชัน</label>
+    <label class="muted">ความเร็ว <select id="speed"><option value="900">ช้า</option><option value="450" selected>กลาง</option><option value="120">เร็ว</option><option value="0">ทันที</option></select></label>
+    <button id="btnHelp" onclick="openHelp()">❓ วิธีเล่น</button>
+    <button id="btnNew">☰ เกมใหม่</button>
+  </div>
+</header>
+
+<main>
+  <div class="panel boardwrap">
+    <svg id="board" viewBox="0 0 320 320"></svg>
+    <div id="floatAct" class="hidden"></div>
+    <div id="fx"></div><div id="banner" class="banner"></div><div id="flipCard" class="flip"></div>
+    <div class="hint">คลิกลูกเต่าเพื่อเลือก · ชี้ที่หีบเพื่อดูข้อมูล · ลำแสงเหลือง = ทางที่แสงส่องรอบนี้ (ตาพร่า: เดินช่องละ 2 แต้ม · ข้ามออก 3 แต้ม) · ⏭ = ทางที่แสงจะส่องรอบหน้า</div>
+  </div>
+  <div class="side">
+    <div class="panel" id="actions"><h2>ตาเล่น</h2><div id="actBody" class="muted">กด "เกมใหม่" เพื่อเริ่ม</div></div>
+    <div class="panel"><h2>ผู้เล่น</h2><div class="players" id="players"></div></div>
+    <div class="panel"><h2>เหตุการณ์ล่าสุด</h2><div id="recent"><span class="muted">–</span></div>
+      <details class="logbox"><summary>ดูบันทึกทั้งหมด</summary><div id="log"></div></details></div>
+  </div>
+</main>
+<div id="chestTip" class="hidden"></div>
+
+<div class="modal-bg" id="setup">
+  <div class="modal start">
+    <div class="logo">🗼🐢🌊</div>
+    <div class="title">SATTAHIP</div>
+    <div class="tag">สัตหีบ · คืนเดียวจนรุ่งสาง</div>
+    <div class="story">คืนนี้ไข่เต่าทะเลใน <b>หีบสมบัติ 7 ใบ</b> รอบประภาคารกำลังฟัก 🥚 · ทั้งโต๊ะต้อง <b>ช่วยกันพาลูกเต่าลงทะเล</b> ก่อนรุ่งสาง (14 รอบ) · เสียครบ 4 ตัว = <b>แพ้ทั้งโต๊ะ</b><br>แต่แสงประภาคารที่ส่องเจอลูกเต่าก็เปิด <b>สมบัติ</b> ด้วย… ใครกล้ารอในแสงได้มาก แต่ระวัง 💥 พัง · และลูกทุก 2 แต้มที่คุณใช้ช่วยลูกเต่ามีค่าเท่าสมบัติ 1 ชิ้น · ถ้าทั้งโต๊ะแพ้ ไม่มีใครชนะ</div>
+    <div class="muted">จำนวนผู้เล่น (รวมคุณ)</div>
+    <div class="seat"><button data-n="2">👤 + 🤖🤖 · 3 คน</button><button data-n="3" class="on">👤 + 🤖🤖🤖 · 4 คน</button></div>
+    <div class="bots">
+      <label>นิสัยบอท 1 <select class="persona"></select></label>
+      <label>นิสัยบอท 2 <select class="persona"></select></label>
+      <label id="bot3lbl">นิสัยบอท 3 <select class="persona"></select></label>
+    </div>
+    <div class="go">
+      <button class="primary big" id="btnStart">▶ เล่น</button>
+      <button class="big" onclick="Tut.start()">🎓 สอนเล่น</button>
+      <button class="big" onclick="openHelp()">❓ วิธีเล่น</button>
+    </div>
+    <details class="designer"><summary>⚙️ โหมดนักออกแบบ (ตัวเลข · จำลอง · ทดสอบกฎ)</summary>
+      <div class="grid2" style="margin-top:8px">
+        <label>คนเล่น <select id="sHumans"><option value="1" selected>1 คน</option><option value="0">0 (ดูบอทเล่น)</option></select></label>
+        <label>จำนวนบอท <select id="sBots"><option>1</option><option>2</option><option selected>3</option></select></label>
+        <label>Seed สุ่ม <input id="sSeed" placeholder="ว่าง = สุ่ม"></label>
+      </div>
+      <h3 style="margin:10px 0 4px; font-size:14px">ตัวเลข (ค่าเริ่มต้น README §8.3)</h3>
+      <div class="grid2" id="cfgFields"></div>
+      <label style="display:block; margin-top:8px">🐢 ความสามารถชนิดเต่า (ทดลอง · PLAN §11) <select id="sTraits"><option value="">ปิด (กติกาเดิม)</option><option value="A">ชุด ก · ผสม</option><option value="B">ชุด ข · หายาก = มีค่า</option><option value="C" selected>ชุด ค · ร่างกาย (แนะนำ · README §8.6)</option></select></label>
+      <div style="display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; align-items:center">
+        <label>จำลอง <input id="simN" type="number" value="200" min="1" max="5000" style="width:70px"> เกม (บอทล้วน)</label>
+        <button id="btnSim">📊 จำลอง</button>
+        <button id="btnTests">🧪 ทดสอบกฎ</button>
+      </div>
+      <div id="simOut" class="muted" style="margin-top:8px"></div>
+      <div id="tests" style="margin-top:8px; font-size:12.5px"></div>
+    </details>
+  </div>
+</div>
+
+<div class="modal-bg hidden" id="decide">
+  <div class="modal" id="decideBody"></div>
+</div>
+<div class="modal-bg hidden" id="summary">
+  <div class="modal" id="summaryBody"></div>
+</div>
+<div class="modal-bg hidden" id="help" style="z-index:20" onclick="if(event.target===this)closeHelp()">
+  <div class="modal" style="width:min(680px,96vw)">
+    <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">❓ วิธีเล่น Sattahip</h2><button onclick="closeHelp()">✕ ปิด</button></div>
+    <div class="htabs" style="display:flex;flex-wrap:wrap;gap:5px;margin:10px 0">
+      <button data-h="goal" class="primary">เป้าหมาย</button><button data-h="round">ลำดับรอบ</button><button data-h="act">Action</button><button data-h="obst">อุปสรรค</button><button data-h="end">จบเกม</button><button data-h="ui">ใช้งานหน้าจอ</button>
+    </div>
+    <div class="hsec" id="h_goal">
+      <p>หนึ่งคืนบนเกาะ = <b>14 รอบ</b> · ทั้งโต๊ะช่วยกันพาลูกเต่า 🐢 ลงทะเลก่อนรุ่งสาง · เสียลูกเต่าครบ <b>4 ตัว</b> = <b>แพ้ทั้งโต๊ะ</b></p>
+      <p>ระหว่างนั้นแต่ละคนแข่งกันเก็บ 💰 <b>สมบัติ</b> (ตอนแสงประภาคารเจอลูกเต่า) และ 🤝 <b>รางช่วยเต่า</b> (ทุกแต้มที่ใช้เดิน · ย้ายทาง · ปลดอวนลูกเต่า = 1 ช่อง)</p>
+      <p><b>แสงประภาคาร</b> ส่องทีละ 1 เส้นทาง หมุนตามเข็มนาฬิกาทุกรอบ (รู้ล่วงหน้าได้) · หีบที่แสงส่องฟักลูกเต่า · ลูกเต่าในแสงตาพร่า เดินช้า · ท้ายรอบถ้ามีลูกเต่าในแสง หีบเปิดสมบัติ <b>และ</b> อุปสรรคโผล่</p>
+      <p><b>ลูกเต่าเป็นของกลาง</b> ใครพาตัวไหนก็ได้ · <b>หมาก</b> ของคุณบอกว่ายืนรอสมบัติที่เส้นทางไหน · สมบัติที่ได้ตอน "อยู่" ยัง <b>ไม่ปลอดภัย</b> จนกว่าจะ "ถอย" — หายหมดถ้าคุณอยู่หรือเฝ้ารังบนเส้นทางที่พังรอบนั้น (ไม่เกี่ยวว่าได้มาจากทางไหน)</p>
+    </div>
+    <div class="hsec hidden" id="h_round"><ol style="padding-left:20px">
+      <li value="0"><b>ฟักในแสง</b> — หีบที่แสงส่องฟักลูกเต่า 1 ตัวที่ช่อง 1 (ถ้ายังมีไข่) · ✨ <b>ลูกเต่าแรกเกิดตาพร่า:</b> รอบที่ฟักย้ายไปเส้นทางข้างเคียงไม่ได้ (เดินหน้าได้ ราคาตาพร่า)</li>
+      <li><b>Action</b> — เล่นทีละคน คนละ <b>3 แต้ม</b> (เล่น 3 คน: คนละ 4)</li>
+      <li><b>อยู่ / ถอย / 🛡️ เฝ้ารัง</b> — ถ้าทางที่แสงส่องมีลูกเต่า: ทุกคนที่หมากอยู่ทางนั้นเลือกพร้อมกัน · <b>ถอย</b> = สมบัติเข้าช่องปลอดภัย + หมากกลับฐาน · <b>เฝ้ารัง</b> (ป้ายคนละ 1 ใบต่อเกม) = อยู่ เสี่ยงพังเหมือนคนอยู่ แต่ไม่รับส่วนแบ่ง → รอบนี้ปู/นกกินลูกเต่าที่เพิ่งฟักไม่ได้ ไม่เลื่อนไปจับตัวอื่น (การ์ดยังค้างบนทาง นับพัง)</li>
+      <li><b>แสงเจอเต่า</b> — สมบัติก่อน: ค่าหีบ (จน 3 · กลาง 4 · รวย 5) × จำนวนลูกเต่า + ที่ค้างที่หีบ → หารเท่ากันให้คนที่อยู่ · <b>หารไม่ลงค้างที่หีบ</b> (คนถอยไม่ได้ · ไม่มีใครอยู่ = ค้างทั้งหมด) · แล้วเปิดอุปสรรค <b>1 ใบต่อลูกเต่า 1 ตัว</b> ทีละใบ · ชนิดซ้ำกับที่ค้างบนทาง = 💥 <b>พัง</b>: ใบที่ทำให้พังทำผลก่อน (เช่น ปูยังจับลูกเต่า) · แล้วคนที่อยู่<b>และคนเฝ้ารัง</b>บนทางนี้เสียสมบัติยังไม่ปลอดภัยทั้งหมด · ล้างการ์ดที่ค้างบนทางนี้ทั้งหมดรวมใบที่พัง เข้ากองทิ้ง · ลูกเต่าที่ติดอวนหลุด · หยุดเปิด</li>
+      <li><b>แสงหมุน</b> ตามเข็มนาฬิกา 1 เส้นทาง</li>
+      <li><b>ความมืด +1</b> → จบรอบ 14 = 🌅 รุ่งสาง · ผู้เล่นคนแรกเลื่อนไปทางซ้าย</li>
+    </ol></div>
+    <div class="hsec hidden" id="h_act"><table class="sum">
+      <tr><th>Action</th><th>แต้ม</th></tr>
+      <tr><td>🐢 พาลูกเต่าเดิน 1 ช่อง (จากช่อง 5 = ลงทะเล)</td><td>1</td></tr>
+      <tr><td>✨ ตาพร่าแสง: ลูกเต่าบนทางที่แสงส่องเดิน 1 ช่อง</td><td>2</td></tr>
+      <tr><td>↔️ ย้ายลูกเต่าไปทางข้างเคียง ช่องเดิม (ทางมืด → ทางมืด · <b>ห้ามเข้าทางที่แสงส่อง</b> · ไม่ต้องใช้หมาก)</td><td>1</td></tr>
+      <tr><td>↔️ ย้ายลูกเต่า <b>ออกจาก</b> ทางที่แสงส่อง</td><td>3</td></tr>
+      <tr><td>🚶 ย้ายหมากตัวเองไปทางอื่น</td><td>1</td></tr>
+      <tr><td>🗑️ เก็บขยะ (หมากต้องอยู่ทางเดียวกัน)</td><td>1</td></tr>
+      <tr><td>🎣 ปลดอวน (หมากต้องอยู่ทางเดียวกัน)</td><td>2</td></tr>
+    </table><p class="muted">ลูกเต่าเดินหรือข้ามเข้าช่องที่มีขยะไม่ได้ · ลูกเต่าติดอวนเดิน/ข้ามไม่ได้ · 🤝 <b>แต้มที่ใช้เดิน · ย้ายทาง · ปลดอวนลูกเต่า</b> = เดินรางช่วยเต่าเท่าจำนวนแต้ม (เก็บขยะ · ย้ายหมาก ไม่นับ) · ตัวเลขทั้งหมดปรับได้ใน ⚙️ โหมดนักออกแบบ (หน้าเกมใหม่)</p></div>
+    <div class="hsec hidden" id="h_obst"><table class="sum">
+      <tr><th>ชนิด</th><th>ผล</th><th>เอาออก</th></tr>
+      <tr><td>🦀 ปู</td><td>จับลูกเต่าตัวท้ายสุดของทาง (เสีย) · มีคนเฝ้ารัง → ลูกเต่าที่เพิ่งฟักรอด (ไม่จับตัวอื่นแทน)</td><td>ไม่ได้</td></tr>
+      <tr><td>🐦 นก</td><td>โฉบลูกเต่าตัวหน้าสุดของทาง (เสีย) · มีคนเฝ้ารัง → ลูกเต่าที่เพิ่งฟักรอด (ไม่โฉบตัวอื่นแทน)</td><td>ไม่ได้</td></tr>
+      <tr><td>🗑️ ขยะ</td><td>วางช่องหน้าลูกเต่าตัวหน้าสุด · กันช่อง</td><td>1 แต้ม</td></tr>
+      <tr><td>🎣 อวน</td><td>ลูกเต่าตัวหน้าสุดที่ยังไม่ติดอวน ติดอยู่กับที่</td><td>2 แต้ม</td></tr>
+      <tr><td>💡 ไฟชายฝั่ง</td><td>ลูกเต่าตัวหน้าสุดที่ยังไม่ติดอวน หลงไปทางถัดไปตามเข็ม ช่องเดิม</td><td>ไม่ได้</td></tr>
+    </table><p class="muted">การ์ดค้างบนทางจนกว่าจะพัง · เก็บขยะ/ปลดอวนแล้วไม่นับเป็นชนิดที่ค้าง · หีบรวยมีชนิดในกองน้อย (ซ้ำง่าย) · หีบจนมีครบ 5 ชนิด</p></div>
+    <div class="hsec hidden" id="h_end">
+      <p>เกมจบเมื่อ 🌅 <b>รุ่งสาง</b> (จบรอบ 14) — ลูกเต่าที่ยังไม่ลงทะเลนับเป็นเสีย <b>ยกเว้นตัวที่เพิ่งฟักรอบ 14</b> (รอออกคืนถัดไป) · หรือเสียครบ <b>4 ตัว</b> เมื่อไหร่ จบทันที</p>
+      <table class="sum"><tr><th>ผล</th><th>ผู้ชนะ</th></tr>
+      <tr><td>ไม่แพ้</td><td><b>คะแนน = สมบัติรวม + รางช่วยเต่า ÷ 2</b> (ปัดลง · สมบัตินับทั้งปลอดภัยและยังไม่ปลอดภัย) · คะแนนมากสุดชนะ · เสมอ → รางช่วยเต่ามากกว่า · ยังเสมอ = ชนะร่วม</td></tr>
+      <tr><td>แพ้ทั้งโต๊ะ</td><td><b>ไม่มีใครชนะ</b> — ทุกคนแพ้ด้วยกัน</td></tr></table>
+    </div>
+    <div class="hsec hidden" id="h_ui"><ul style="padding-left:20px">
+      <li><b>คลิกลูกเต่า 🐢</b> → <b>วงสีทอง</b> ขึ้นตรงช่องที่ไปได้ (เดิน 1 ช่อง · ย้ายทางซ้าย/ขวา · ลงทะเล) คลิกวงเพื่อพาไป · วงสีเทา = ไปไม่ได้ (ชี้ดูเหตุผล) · ลูกเต่าติดอวน → ปุ่มปลดอวนลอยขึ้น · <b>คลิกหีบ</b> หรือ 🗑️ บนทาง → ปุ่มย้ายหมาก · เก็บขยะ · ปลดอวน · ป้ายเลขสีทอง = แต้ม (สีส้ม ✨ = ตาพร่าแสง) · ชี้วงค้างไว้เห็นเงาลูกเต่า</li><li>คีย์ลัด: <b>Space</b> = จบตา · <b>Esc</b> = ยกเลิกที่เลือก · คลิกพื้นที่ว่างบนกระดานก็ยกเลิกได้</li><li><b>ชี้ที่หีบ</b> เพื่อดูข้อมูล: สมบัติ/ตัว · ไข่ · กองอุปสรรค · อุปสรรคค้าง · โอกาสพัง · อีกกี่รอบแสงจะมา</li><li>แถบ <b>กลางคืน → รุ่งสาง</b> ด้านบน = รอบที่เท่าไร · วง 💀 = ลูกเต่าที่เสีย (ครบ = แพ้ทั้งโต๊ะ)</li>
+      <li><b>ลำแสงเหลือง</b> = ทางที่แสงกำลังส่อง · ⏭ = ทางที่แสงจะส่องรอบหน้า</li>
+      <li>ตาบอท: แผงตาเล่นบอกทีละ action ว่าบอททำอะไร (ลูกเต่าที่บอทพาจะเรืองสีทอง) · กด <b>⏩ เร่งตานี้</b> หรือ <b>⏭ ข้ามถึงตาฉัน</b> ได้ · ปิดแอนิเมชันได้ที่ช่อง ✨ บนแถบหัว</li><li>ใช้แต้มเสร็จกด <b>จบตา ▶</b> (ปุ่มเรืองเมื่อแต้มหมด) · บอทจะเล่นต่อตามความเร็วที่ตั้งไว้บนแถบหัว</li>
+      <li>ลูกเต่าแต่ละชนิดมีความสามารถ (README §8.6): 🗑️ <b>ตนุ</b> ตัวหน้าสุดเป็นตนุ + ขยะตกหน้า → กินเข้าไป ถอยกลับช่อง 1 · ขยะเข้ากองทิ้ง (ขยะซ้ำยังนับพัง) · 🪨 <b>กระ</b> ก้าวแรกจากช่อง 1 +1 แต้ม · 🥚 <b>หญ้า</b> (หีบ 7) ฟักพร้อมกัน 2 ตัว · 🌊 <b>มะเฟือง</b> นอกแสงเดิน 1 ครั้งได้ 2 ช่อง · ชี้ที่หีบเพื่อดู · ปิดได้ในโหมดนักออกแบบ</li>
+      <li>ถึงขั้นอยู่/ถอย จะมีหน้าต่างให้เลือก 🧍 อยู่ หรือ 🏃 ถอย</li>
+      <li>เหตุการณ์ล่าสุดอยู่ใต้แผงผู้เล่น · กด "ดูบันทึกทั้งหมด" เพื่อดูย้อนหลัง · จบเกมมีหน้าสรุป</li>
+      <li>คู่มือฉบับเต็มสำหรับพิมพ์: <code>prototype/rulebook.html</code></li>
+    </ul></div>
+  </div>
+</div>
+<div id="coach" class="hidden"></div>
+
+<script>
+"use strict";
+// =====================================================================
+// CONFIG — ข้อมูลชุดเดียว (อ้าง README)
+// =====================================================================
+const DEFAULT_CFG = {
+  rounds: 14,        // §8.3
+  loseAt: 4,         // §8.3 · 2026-12-14 5 → 6 (PLAN §13.6 · E-13) → 5 (PLAN §13.25–13.26 คู่กับ lastHatchSafe) → 4 (PLAN §13.28–13.31 คู่กับ guardTokens)
+  guardTokens: 1,
+  winRule: 2,        // 2 = คะแนน สมบัติ + รางช่วยเต่า÷helpDiv (ปัดลง) · แพ้ทั้งโต๊ะไม่มีใครชนะ (PLAN §13.35–13.36) · 1 = คะแนน สมบัติ + coinWeight×เหรียญเต่า · แพ้ทั้งโต๊ะไม่มีใครชนะ (PLAN §13.32–13.33) · 0 = เดิม (เหรียญน้อยสุดหมดสิทธิ์ · แพ้ → เหรียญมากสุดชนะ)
+  coinWeight: 2,     // เหรียญเต่า 1 = สมบัติกี่ชิ้น (ใช้เมื่อ winRule 1)
+  helpDiv: 2,        // รางช่วยเต่ากี่ช่อง = 1 คะแนน (ใช้เมื่อ winRule 2)    // ป้ายเฝ้ารังต่อคนต่อเกม (PLAN §13.28–13.31) · 0 = ปิดกฎเฝ้ารัง
+  lastHatchSafe: 1,  // 1 = ลูกเต่าที่ฟักรอบสุดท้ายไม่นับเสียตอนรุ่งสาง (PLAN §13.25–13.26 · คืนข้อยกเว้น M) · 0 = นับเสีย (§10 ข้อ 37)
+  ap: 0,             // §8.1 · 0 = อัตโนมัติตามจำนวนผู้เล่น: 3 คน = 4 แต้ม · อื่น ๆ = 3 แต้ม (§10 ข้อ 9)
+  eggsPerChest: 2,   // §8.3
+  pathLen: 5,        // §8.3
+  copies: 3,         // §4.2 ชนิดละ 3 ใบ
+  perPoor: 3, perMid: 4, perRich: 5, // §8.3 · 2026-12-14 1/2/3 → 3/4/5 (PLAN §13.16–13.17)
+  lightStart: 2,     // §5 (ตำแหน่ง B)
+  layout: 1,         // PLAN §13.43 ผังหีบ: 1 = บันได (รวย A/D · กลาง C/G · จน B/E/F สุ่ม) · 0 = ตายตัว (หีบ N ที่ตำแหน่งที่ N)
+  litWalkCost: 2,    // §8.3 ตาพร่าแสง: แต้มต่อ 1 ช่องบนทางที่แสงส่อง (§10 ข้อ 36)
+  deadlyCopies: 1,   // ปู/นก ชนิดละกี่ใบต่อกอง (PLAN §13.6 · E-13 · เดิม 3 เท่าชนิดอื่น)
+  herdBan: 1,        // 1 = ห้ามย้ายลูกเต่าเข้าทางที่แสงส่อง (PLAN §13.12–13.13) · 0 = แบบเดิม (เข้าแสง 1 แต้ม)
+  remMode: 2,        // เศษสมบัติ: 2 = ค้างที่หีบ (PLAN §13.16–13.17) · 1 = แจกคนอยู่ทีละ 1 ตามลำดับเล่น (§13.10) · 0 = ให้คนถอย (แบบดั้งเดิม)
+  newbornDazzle: 1,  // 1 = ลูกเต่าที่ฟักรอบนี้ตาพร่า ย้ายข้างไม่ได้ (PLAN §13.6 · L5) · 0 = ปิด
+  litCrossCost: 3,   // §8.3 ข้ามลูกเต่าออกจากทางที่แสงส่อง (§10 ข้อ 38)
+  crowdCards: 0,     // ทดลอง S1 (PLAN §13.44–13.45): คนอยู่/เฝ้ารังเกิน 1 คน → เปิดการ์ดเพิ่มคนละ N ใบ นับพังอย่างเดียว ไม่ทำผล · 0 = ปิด
+  guardAP: 0,        // ทดลอง S3 (PLAN §13.44–13.45): เฝ้ารังเป็น action ราคา N แต้ม (หมากอยู่ทางที่แสงส่อง · มีลูกเต่าแรกเกิด · โต๊ะละครั้งต่อรอบ) · 0 = ปิด (ใช้ป้ายเฝ้ารังตาม guardTokens)
+  redLight: 0,       // ทดลอง แสงแดง (PLAN §13.46): เหลืออีก redLeft ตัวจะแพ้ → รอบถัดไปเป็นรอบแสงแดง (ครั้งเดียวต่อเกม) · 1 = ทั้งโต๊ะส่งลูกเต่า 1 ตัวลงทะเลทันที · 2 = รอบนั้นเดินลูกเต่าในแสง 1 แต้ม · 3 = 2 คนช่วยลูกเต่าตัวเดียวกันในรอบนั้น → ลงทะเลทันที · 0 = ปิด
+  redLeft: 1         // แสงแดงเริ่มเมื่อเหลืออีกกี่ตัวจะแพ้
+};
+const CFG_LABELS = { redLight:"ทดลอง แสงแดง (0 ปิด · 1 ส่งลงทะเล 1 ตัว · 2 เดินในแสง 1 แต้ม · 3 สองคนช่วย → ลงทะเล)", redLeft:"แสงแดงเมื่อเหลืออีกกี่ตัวจะแพ้", crowdCards:"ทดลอง S1: การ์ดนับพังเพิ่ม/คนอยู่ที่เกิน 1 (0 ปิด)", guardAP:"ทดลอง S3: เฝ้ารังเป็น action กี่แต้ม (0 ปิด)", layout:"ผังหีบ (1 บันไดสุ่ม · 0 ตายตัว)", herdBan:"ห้ามย้ายลูกเต่าเข้าแสง (1 ห้าม · 0 ได้)", remMode:"เศษสมบัติ (2 ค้างหีบ · 1 แจกคนอยู่ตามลำดับ · 0 ให้คนถอย)", lastHatchSafe:"ตัวฟักรอบสุดท้ายไม่นับเสีย (1 ใช่ · 0 นับ)", guardTokens:"ป้ายเฝ้ารังต่อคน (0 = ปิด)", winRule:"ตัดสินผู้ชนะ (2 รางช่วยเต่า · 1 เหรียญเต่า×2 · 0 หมดสิทธิ์แบบเดิม)", helpDiv:"รางช่วยเต่ากี่ช่อง = 1 คะแนน", coinWeight:"เหรียญเต่า 1 = สมบัติกี่ชิ้น", deadlyCopies:"ปู/นก ชนิดละกี่ใบต่อกอง", newbornDazzle:"ลูกเต่าแรกเกิดตาพร่า (1 เปิด · 0 ปิด)", rounds:"รอบจนรุ่งสาง", loseAt:"เสียกี่ตัวแพ้", ap:"แต้ม action/คน (0 = อัตโนมัติ)", eggsPerChest:"ไข่ต่อหีบ", pathLen:"ความยาวเส้นทาง", copies:"การ์ดต่อชนิด", perPoor:"สมบัติ/เต่า หีบจน", perMid:"สมบัติ/เต่า หีบกลาง", perRich:"สมบัติ/เต่า หีบรวย", lightStart:"แสงเริ่มหีบ", litWalkCost:"แต้มเดิน 1 ช่องในแสง", litCrossCost:"แต้มข้ามออกจากแสง" };
+// §6
+const OBST = {
+  crab:  { icon:"🦀", name:"ปู" },
+  bird:  { icon:"🐦", name:"นก" },
+  trash: { icon:"🗑️", name:"ขยะ" },
+  net:   { icon:"🎣", name:"อวน" },
+  light: { icon:"💡", name:"ไฟชายฝั่ง" }
+};
+// §4.2 หีบ 1–7 (index 0 = หีบ 1) · ตำแหน่งบนกระดาน A–G ดู Game.order (PLAN §13.43 · ผังตายตัว: หีบ N ที่ตำแหน่งที่ N)
+const PL = i => "ABCDEFG"[i]; // PLAN §13.43 ตำแหน่งบนกระดาน A–G (A บนสุด ตามเข็มนาฬิกา)
+const CHEST_LAYOUT = [
+  { tier:"rich", name:"หีบของแม่ค้าตลาดเช้า", types:["trash","net","light"] },
+  { tier:"poor", name:"หีบของเด็กเก็บเปลือกหอย",     types:["crab","bird","trash","net","light"] },
+  { tier:"mid",  name:"หีบของคนหาหอยกลางคืน",    types:["crab","bird","trash","net"] },
+  { tier:"rich", name:"หีบของคนเฝ้าประภาคาร",    types:["crab","bird","light"] },
+  { tier:"poor", name:"หีบของคนที่จากบ้านไป",     types:["crab","bird","trash","net","light"] },
+  { tier:"poor", name:"หีบของคนแจวเรือจ้าง",     types:["crab","bird","trash","net","light"] },
+  { tier:"mid",  name:"หีบของชาวประมงเรือเล็ก",   types:["crab","trash","net","light"] }
+];
+const TIER = { rich:{icon:"💎",th:"รวย"}, mid:{icon:"🪙",th:"กลาง"}, poor:{icon:"🐚",th:"จน"} };
+const PERSONAS = {
+  cautious: { icon:"🛡️", th:"ระวัง", risk:0.20, seaW:130, gateW:5,  pawnW:18, clearW:70, bank:99, escW:95 },
+  balanced: { icon:"⚖️", th:"สมดุล", risk:0.35, seaW:100, gateW:20, pawnW:45, clearW:50, bank:8,  escW:65 },
+  greedy:   { icon:"💰", th:"โลภ",  risk:0.55, seaW:75,  gateW:45, pawnW:62, clearW:35, bank:99, escW:25 },
+  expert:   { icon:"🎯", th:"เก่ง",  risk:0.55, seaW:75,  gateW:45, pawnW:62, clearW:35, bank:8,  escW:25, like:"greedy", fearLeft:1 } // §13.41: เหลือเสียได้อีก ≤ fearLeft ตัวก่อนแพ้ → เล่นแบบระวัง (ช่วยเต่า) · §13.40: เหมือนโลภ แต่ถอยเก็บสมบัติเมื่อกอง ≥8 (และเสี่ยง >5%) · ไม่อยู่ในตัวเลือก "สุ่ม"
+};
+const isGreedy = k => k === "greedy" || (PERSONAS[k] && PERSONAS[k].like === "greedy");
+// §13.41 นิสัยที่ใช้จริงตอนนี้: บอทที่มี fearLeft จะสลับเป็น "ระวัง" เมื่อโต๊ะใกล้แพ้
+const botMode = (g, pl) => { const P = PERSONAS[pl.persona]; return P && P.fearLeft != null && g.cfg.loseAt - g.lost <= P.fearLeft ? "cautious" : pl.persona; };
+const PCOLORS = ["#e4572e","#17bebb","#7d5ba6","#f2a541"];
+// ===== เต่าทะเลไทย: สีและลายประจำชนิด — สำเนาจาก prototype/turtles.js (README §9.1.2 · prototype/PLAN.md §7) · แก้ต้องแก้ทั้งสองที่ =====
+const SPECIES = {
+  green:   { th: "เต่าตนุ",     en: "Green turtle",       abbr: "ตน", color: "#6b8e23", pattern: "rays" },
+  hawk:    { th: "เต่ากระ",     en: "Hawksbill turtle",   abbr: "กร", color: "#a0522d", pattern: "scutes" },
+  olive:   { th: "เต่าหญ้า",    en: "Olive ridley turtle", abbr: "หญ", color: "#8a9a7b", pattern: "dots" },
+  leather: { th: "เต่ามะเฟือง", en: "Leatherback turtle", abbr: "มฟ", color: "#2f3e4e", pattern: "ridges" },
+  logger:  { th: "เต่าหัวค้อน", en: "Loggerhead turtle",  abbr: "หค", color: null,      pattern: "outline" } // คู่มือเท่านั้น
+};
+// ชนิดประจำหีบ 1–7 (README §9.1.2 · Draft ก) → ตนุ 6 · กระ 4 · หญ้า 2 · มะเฟือง 2 · ไม่ใช้ g.rnd (ผลเกมเท่าเดิม) · ตรงกับ CHEST_SPECIES ใน prototype/turtles.js
+// 2026-12-11 สลับหีบ 2 ↔ 7 ตาม README §8.6 (Draft ก เดิม: หีบ 2 หญ้า · หีบ 7 ตนุ) · ชนิดไม่มีผลต่อกฎเมื่อปิดความสามารถ
+const CHEST_SPECIES = ["green","green","green","hawk","leather","hawk","olive"];
+// เมื่อเปิดความสามารถชนิด: สลับหีบ 2 ↔ 7 (หญ้า → หีบ 7 · ตนุ → หีบ 2) — แสงเริ่มหีบ 2 ทำให้ "ฟักพร้อมกัน 2" เอียงไปทางนิสัยโลภ (PLAN §11.11 ทาง 1)
+const TRAIT_CHEST_SPECIES = CHEST_SPECIES; // เดิมใช้สลับเฉพาะตอนเปิดความสามารถ (§11.12) · ตอนนี้ CHEST_SPECIES สลับแล้ว
+// ความสามารถชนิดเต่า (PLAN §11.5 · README §9.1.3) — ตัวเลือกทดลอง · "" = ปิด (กติกาเดิมทุกอย่าง)
+const TRAITS = {
+  A: { green:["trash"], hawk:["coin2"], olive:["hatch2"], leather:["freeSea"] },
+  B: { green:["trash"], hawk:["coin2"], olive:["hatch2"], leather:["loss2"] },
+  C: { green:["trash"], hawk:["rocky"], olive:["hatch2"], leather:["swim2"] } // §11.11 ทาง 1: ตัด 2 เหรียญของกระ
+};
+const TRAIT_TXT = {
+  trash:"🗑️ กินขยะ: การ์ดขยะตกหน้าตนุ → ตนุกินเข้าไป ป่วย ถอยกลับช่อง 1 · การ์ดขยะเข้ากองทิ้ง (ขยะซ้ำยังนับพัง)",
+  coin2:"🪙 ใกล้สูญพันธุ์อย่างยิ่ง: คนพาลงทะเลได้ +2 ช่องรางช่วยเต่า (กติกาเหรียญเดิม: 2 เหรียญ)",
+  hatch2:"🥚 วางไข่เป็นฝูง: แสงส่องหีบนี้ → ฟักพร้อมกัน 2 ตัว",
+  freeSea:"🌊 ครีบยาว: จากช่องสุดท้ายลงทะเลฟรี (0 แต้ม)",
+  loss2:"💀 หายากในไทย: เสีย 1 ตัว นับเสีย 2",
+  rocky:"🪨 รังบนโขดหิน: ก้าวแรกจากช่อง 1 ใช้แต้ม +1",
+  swim2:"🌊 ครีบยาว: เดิน 1 ครั้งได้ 2 ช่อง (นอกแสง)"
+};
+const TRAIT_SETS = { "":"ปิด (กติกาเดิม)", A:"ชุด ก · ผสม", B:"ชุด ข · หายาก = มีค่า", C:"ชุด ค · ร่างกาย (แนะนำ)" };
+let _tid = 0;
+// วาดเต่ามองจากด้านบน · viewBox 0 0 100 100
+function turtleSVG(key, opts = {}) {
+  const s = SPECIES[key], id = "t" + (++_tid);
+  const base = s.color || "#ffffff", ink = s.color ? "#1d1d1d" : "#333";
+  const light = "rgba(255,255,255,.75)";
+  const cx = 50, cy = 56, rx = 26, ry = 31;
+  let pat = "";
+  if (s.pattern === "rays") {
+    for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; pat += `<line x1="${cx}" y1="${cy}" x2="${cx + Math.cos(a) * 40}" y2="${cy + Math.sin(a) * 40}" stroke="${light}" stroke-width="2.2"/>`; }
+    pat += `<ellipse cx="${cx}" cy="${cy}" rx="9" ry="11" fill="none" stroke="${light}" stroke-width="2"/>`;
+  } else if (s.pattern === "scutes") {
+    const hex = (x, y, r) => `<polygon points="${[0,1,2,3,4,5].map(i => { const a = Math.PI / 6 + i * Math.PI / 3; return `${(x + r * Math.cos(a)).toFixed(1)},${(y + r * Math.sin(a)).toFixed(1)}`; }).join(" ")}" fill="none" stroke="${light}" stroke-width="2"/>`;
+    for (const [x, y] of [[50,36],[50,56],[50,76],[33,46],[67,46],[33,66],[67,66]]) pat += hex(x, y, 10);
+    for (const [x, y, r] of [[42,44,3],[60,60,3.5],[38,70,2.5],[58,32,2.5],[66,74,2.5]]) pat += `<circle cx="${x}" cy="${y}" r="${r}" fill="rgba(0,0,0,.45)"/>`;
+  } else if (s.pattern === "dots") {
+    for (const [x, y] of [[40,38],[56,34],[64,48],[46,50],[34,58],[58,62],[44,72],[64,74],[50,84],[30,44],[70,60]]) pat += `<circle cx="${x}" cy="${y}" r="2.2" fill="rgba(0,0,0,.5)"/>`;
+  } else if (s.pattern === "ridges") {
+    for (const dx of [-18, -9, 0, 9, 18]) pat += `<path d="M ${cx + dx * .55} ${cy - ry + 3} Q ${cx + dx * 1.15} ${cy} ${cx + dx * .35} ${cy + ry + 6}" fill="none" stroke="${light}" stroke-width="2"/>`;
+    for (const [x, y] of [[38,42],[62,46],[44,66],[58,74],[30,58],[70,64]]) pat += `<circle cx="${x}" cy="${y}" r="1.6" fill="#fff"/>`;
+  }
+  const flip = (x, y, rxx, ryy, rot) => `<ellipse cx="${x}" cy="${y}" rx="${rxx}" ry="${ryy}" transform="rotate(${rot} ${x} ${y})" fill="${base}" stroke="${ink}" stroke-width="1.5"/>`;
+  return `<svg class="turtle-svg" viewBox="0 0 100 100" width="${opts.size || "100%"}" height="${opts.size || "100%"}" role="img" aria-label="${s.th}">
+    <defs><clipPath id="${id}"><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/></clipPath></defs>
+    ${flip(24, 38, 16, 6, -35)}${flip(76, 38, 16, 6, 35)}${flip(30, 82, 10, 5, 35)}${flip(70, 82, 10, 5, -35)}
+    <polygon points="46,86 54,86 50,95" fill="${base}" stroke="${ink}" stroke-width="1.5"/>
+    <ellipse cx="50" cy="18" rx="9" ry="10" fill="${base}" stroke="${ink}" stroke-width="1.5"/>
+    <ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${base}" stroke="${ink}" stroke-width="2"/>
+    <g clip-path="url(#${id})">${pat}</g>
+    </svg>`;
+}
+const NP = 7;
+
+// =====================================================================
+// RNG
+// =====================================================================
+function mulberry32(a) { return function() { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function shuffle(arr, rnd) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
+const wrap = p => ((p % NP) + NP) % NP;
+
+// =====================================================================
+// ENGINE — กฎล้วน (ไม่แตะหน้าจอ)
+// =====================================================================
+class Game {
+  constructor(cfg, playerDefs, seed) {
+    this.cfg = Object.assign({}, DEFAULT_CFG, cfg);
+    this.traits = TRAITS[this.cfg.traits] || null; // ความสามารถชนิดเต่า (PLAN §11) · null = ปิด
+    // PLAN §13.43 ผังหีบ: order[ตำแหน่ง] = index ของหีบ · สุ่มด้วย rng แยก (กองการ์ดยังใช้ลำดับสุ่มเดิมของ seed)
+    this.order = [0,1,2,3,4,5,6];
+    if (this.cfg.layout === 1) { const lr = mulberry32((seed ^ 0x5bd1e995) >>> 0); const rich = lr() < 0.5 ? [0,3] : [3,0], mid = lr() < 0.5 ? [2,6] : [6,2], poor = shuffle([1,4,5], lr);
+      this.order = [rich[0], poor[0], mid[0], rich[1], poor[1], poor[2], mid[1]]; }
+    { const base = this.traits ? TRAIT_CHEST_SPECIES : CHEST_SPECIES; this.chestSp = this.order.map(k => base[k]); } // ชนิดประจำหีบ (ย้ายตามหีบ) ต่อตำแหน่ง
+    if (!this.cfg.ap) this.cfg.ap = playerDefs.length === 3 ? 4 : 3; // §10 ข้อ 9: โต๊ะ 3 คนได้คนละ 4 แต้ม
+    this.seed = seed;
+    this.rnd = mulberry32(seed);
+    this.uid = 0; this.stamp = 0;
+    this.logs = [];
+    this.events = []; // คิวเหตุการณ์ให้หน้าจอเล่นแอนิเมชัน (PLAN §10.8) · ไม่ใช้ this.rnd · ไม่มีผลต่อกติกา
+    this.stats = { lostBy:{crab:0,bird:0,dawn:0}, busts:0, guards:0, guardSaves:0, saved:0, hatched:0, reveals:0, cardsDrawn:0, litVisits:Array(NP).fill(0), savedSp:{} };
+    const c = this.cfg;
+    // §8.5 ตั้งเกม
+    this.chests = this.order.map((k, i) => { const d = CHEST_LAYOUT[k];
+      const deck = [];
+      for (const t of d.types) for (let k = 0; k < this.copiesOf(t); k++) deck.push({ id:++this.uid, type:t, chest:i });
+      shuffle(deck, this.rnd);
+      const per = d.tier === "rich" ? c.perRich : d.tier === "mid" ? c.perMid : c.perPoor;
+      return { idx:i, pos:i+1, no:k+1, at:PL(i), tier:d.tier, name:d.name, types:d.types.slice(), per, eggs:c.eggsPerChest, deck, discard:[], onPath:[], remainder:0 };
+    });
+    this.turtles = [];
+    this.players = playerDefs.map((p, i) => ({ id:i, name:p.name, bot:!!p.bot, persona:p.persona||null, color:PCOLORS[i%4], pawn:null, unsafe:0, safe:0, coins:0, help:0, busted:0, guards:0, guardUsed:0 }));
+    for (const p of this.players) p.guards = this.cfg.guardTokens || 0;
+    this.light = wrap(c.lightStart - 1);
+    this.round = 1; this.firstPlayer = 0; this.lost = 0; this.over = false; this.result = null;
+    this.turnOrder = []; this.turnIdx = 0; this.apLeft = 0;
+    this.log(`ตั้งเกม: seed ${seed} · ผู้เล่น ${this.players.map(p=>p.name).join(", ")} · คนละ ${this.cfg.ap} แต้ม · ผังหีบ ${this.cfg.layout === 1 ? "บันได" : "ตายตัว"} ${this.chests.map(ch => ch.at + "=หีบ" + ch.no).join(" ")} · แสงเริ่มทาง ${PL(this.light)}`);
+    if (this.players.length < 3 || this.players.length > 4) this.log(`⚠️ กฎรองรับ 3–4 คน (README §10 ข้อ 9) — โต๊ะ ${this.players.length} คนเป็นการทดลองเท่านั้น`, "bust");
+  }
+  log(msg, cls) { this.logs.push({ r:this.round, msg, cls }); }
+  ev(type, d) { this.events.push(Object.assign({ type, r:this.round }, d)); }
+  // ---------- helpers ----------
+  turtlesOn(p) { return this.turtles.filter(t => t.path === p); }
+  frontOf(p, untrappedOnly) { // หน้าสุด: ช่องมากสุด · เสมอ → มาถึงก่อน (stamp น้อย)
+    let ts = this.turtlesOn(p); if (untrappedOnly) ts = ts.filter(t => !t.net);
+    ts.sort((a,b) => b.sq - a.sq || a.stamp - b.stamp); return ts[0] || null;
+  }
+  backOf(p) { const ts = this.turtlesOn(p); ts.sort((a,b) => a.sq - b.sq || b.stamp - a.stamp);
+    return ts[0] || null; }
+  trashAt(p, sq) { return this.chests[p].onPath.some(c => c.type === "trash" && c.sq === sq); }
+  isLit(p) { return p === this.light; }
+  tr(sp, k) { return !!(this.traits && this.traits[sp] && this.traits[sp].includes(k)); }
+  walkDest(t) { // ช่องที่จะไปถึงถ้าเดิน 1 ครั้ง (> pathLen = ลงทะเล)
+    let sq = t.sq + 1; const L = this.cfg.pathLen;
+    if (sq <= L && this.tr(t.sp, "swim2") && !this.isLit(t.path) && !this.trashAt(t.path, sq + 1)) sq++;
+    return sq;
+  }
+
+  copiesOf(type) { return (type === "crab" || type === "bird") ? this.cfg.deadlyCopies : this.cfg.copies; } // PLAN §13.6
+  currentPlayer() { return this.players[this.turnOrder[this.turnIdx]]; }
+  removeTurtle(t) { this.turtles = this.turtles.filter(x => x !== t); if (t.net) { const card = this.findCard(t.net); if (card) card.turtle = null; } }
+  findCard(id) { for (const ch of this.chests) { const c = ch.onPath.find(x => x.id === id); if (c) return c; } return null; }
+  loseTurtle(t, reason) {
+    this.removeTurtle(t); this.lost += this.tr(t.sp, "loss2") ? 2 : 1; this.stats.lostBy[reason] = (this.stats.lostBy[reason]||0) + 1;
+  }
+  // ---------- รอบ ----------
+  startActionPhase() {
+    const n = this.players.length;
+    this.turnOrder = Array.from({length:n}, (_, i) => (this.firstPlayer + i) % n);
+    this.turnIdx = 0; this.apLeft = this.cfg.ap;
+    this.log(`— รอบ ${this.round} — แสงส่องเส้นทาง ${PL(this.light)} (${TIER[this.chests[this.light].tier].icon} หีบ ${this.chests[this.light].no} ${this.chests[this.light].name}) · ${this.players[this.firstPlayer].name} เล่นก่อน`, "round");
+    // ⓪ ฟักในแสง: หีบที่แสงกำลังส่องฟัก 1 ตัว ลงช่อง 1 (§8.2 · §10 ข้อ 36)
+    const ch = this.chests[this.light];
+    const nHatch = this.tr(this.chestSp[this.light], "hatch2") ? 2 : 1; // ความสามารถชนิด: เต่าหญ้าฟักพร้อมกันเป็นฝูง (E-10)
+    for (let h = 0; h < nHatch; h++)
+    if (ch.eggs > 0) { ch.eggs--; const sp = this.chestSp[this.light] || "green"; this.turtles.push({ id:++this.uid, path:this.light, sq:1, stamp:++this.stamp, net:null, hatched:this.round, sp }); this.stats.hatched++; this.log(`🥚→🐢 หีบ ${ch.no} (ทาง ${ch.at}) ฟัก${SPECIES[sp].th} 1 ตัวในแสง (เหลือไข่ ${ch.eggs})`); this.ev("hatch", { path:this.light, sp, eggs:ch.eggs }); }
+    this.checkRed();
+  }
+  // ทดลอง แสงแดง (PLAN §13.46)
+  isRed() { return this.cfg.redLight > 0 && this._redRound === this.round; }
+  checkRed() {
+    if (!(this.cfg.redLight > 0) || this._redUsed || this.lost < this.cfg.loseAt - this.cfg.redLeft) return;
+    const m = this.cfg.redLight; this._redUsed = true; this._redRound = this.round; this._redHelp = {}; this.stats.redRound = this.round; this.stats.redLostAt = this.lost;
+    this.log(`🔴 แสงแดง! เสียลูกเต่าแล้ว ${this.lost} ตัว (อีก ${this.cfg.loseAt - this.lost} แพ้) — ${m === 1 ? "ทั้งโต๊ะส่งลูกเต่า 1 ตัวลงทะเลทันที" : m === 2 ? "รอบนี้เดินลูกเต่าในแสง 1 แต้ม" : "รอบนี้ 2 คนช่วยลูกเต่าตัวเดียวกัน → ลงทะเลทันที"}`, "bust");
+    this.ev("red", { mode:m });
+    if (m === 1) { const t = this.backOf(this.light) || this.turtles.slice().sort((a, b) => a.sq - b.sq)[0]; if (t) this.redSea(t, null, "ทั้งโต๊ะ"); }
+  }
+  redSea(t, pl, who) {
+    this.removeTurtle(t); if (pl) pl.coins += 1; this.stats.saved++; this.stats.redSaved = (this.stats.redSaved || 0) + 1; this.stats.savedSp[t.sp] = (this.stats.savedSp[t.sp] || 0) + 1;
+    this.ev("sea", { path:t.path, sp:t.sp, pl:pl ? pl.id : null }); this.log(`🔴 ${who} ส่งลูกเต่า (ทาง ${PL(t.path)} ช่อง ${t.sq}) ลงทะเลทันที 🌊`);
+  }
+  endTurn() { this.turnIdx++; this.apLeft = this.cfg.ap; return this.turnIdx >= this.turnOrder.length; }
+  // ---------- actions (§8.3) ----------
+  // คืน {ok, msg} · ถ้า dry=true ตรวจอย่างเดียว
+  canAct(pl, a) {
+    const cost = this.actionCost(a);
+    if (cost > this.apLeft) return { ok:false, msg:"แต้มไม่พอ" };
+    if (a.kind === "walk" || a.kind === "cross") {
+      const t = this.turtles.find(x => x.id === a.turtle);
+      if (!t) return { ok:false, msg:"ไม่มีลูกเต่านี้" };
+      if (t.net) return { ok:false, msg:"ลูกเต่าติดอวน" };
+      if (a.kind === "cross" && this.cfg.newbornDazzle && t.hatched === this.round) return { ok:false, msg:"ลูกเต่าเพิ่งฟัก ตาพร่า ย้ายข้างไม่ได้รอบนี้" }; // L5 (PLAN §13.6)
+      if (a.kind === "walk") { const nx = t.sq + 1; if (this.trashAt(t.path, nx)) return { ok:false, msg:"ขยะขวางทาง" }; return { ok:true }; }
+
+      const np = wrap(t.path + a.dir);
+      if (this.cfg.herdBan && this.isLit(np)) return { ok:false, msg:"ห้ามย้ายลูกเต่าเข้าทางที่แสงส่อง" }; // §13.13
+      if (this.trashAt(np, t.sq)) return { ok:false, msg:"ช่องปลายทางมีขยะ" };
+      return { ok:true };
+    }
+    if (a.kind === "pawn") { if (pl.pawn === a.path) return { ok:false, msg:"อยู่ทางนี้แล้ว" }; return { ok:true }; }
+    if (a.kind === "guard") { // ทดลอง S3
+      if (!(this.cfg.guardAP > 0)) return { ok:false, msg:"ปิดกฎเฝ้ารังแบบ action" };
+      if (pl.pawn !== this.light) return { ok:false, msg:"หมากต้องอยู่ทางที่แสงส่อง" };
+      if (this._apGuardRound === this.round) return { ok:false, msg:"รอบนี้มีคนเฝ้ารังแล้ว" };
+      if (!this.turtlesOn(this.light).some(t => t.hatched === this.round)) return { ok:false, msg:"ไม่มีลูกเต่าแรกเกิดให้เฝ้า" };
+      return { ok:true }; }
+    if (a.kind === "trash" || a.kind === "net") {
+      const card = this.findCard(a.card);
+      if (!card || card.type !== a.kind) return { ok:false, msg:"ไม่มีการ์ดนี้" };
+      if (pl.pawn !== card.chest) return { ok:false, msg:"หมากต้องอยู่เส้นทางเดียวกัน" };
+      return { ok:true };
+    }
+    return { ok:false, msg:"ไม่รู้จัก action" };
+  }
+  actionCost(a) {
+    if (a.kind === "net") return 2;
+    if (a.kind === "guard") return this.cfg.guardAP;
+    if (a.kind === "walk") {
+      const t = this.turtles.find(x => x.id === a.turtle);
+      if (t && this.tr(t.sp, "freeSea") && t.sq >= this.cfg.pathLen) return 0; // ความสามารถชนิด: มะเฟืองครีบยาว (PLAN §11.5)
+      const rocky = t && this.tr(t.sp, "rocky") && t.sq === 1 ? 1 : 0; // ความสามารถชนิด: กระ รังบนโขดหิน
+      if (t && this.isLit(t.path)) return (this.cfg.redLight === 2 && this.isRed() ? 1 : this.cfg.litWalkCost) + rocky; // ตาพร่าแสง · แสงแดงแบบ 2 = 1 แต้ม
+      return 1 + rocky;
+    }
+    if (a.kind === "cross") { const t = this.turtles.find(x => x.id === a.turtle); if (t && this.isLit(t.path)) return this.cfg.litCrossCost; } // ข้ามออกจากแสง (§10 ข้อ 38)
+    return 1;
+  }
+  act(pl, a) {
+    const chk = this.canAct(pl, a); if (!chk.ok) return chk;
+    const paid = this.actionCost(a); this.apLeft -= paid;
+    if (this.cfg.winRule === 2) { // §13.36 รางช่วยเต่า: ทุกแต้มที่ใช้เดิน / ย้ายทาง / ปลดอวนลูกเต่า = 1 ช่อง (เก็บขยะไม่นับ)
+      if (a.kind === "walk" || a.kind === "cross") pl.help += paid;
+      else if (a.kind === "net") { const c = this.findCard(a.card); if (c && c.turtle) pl.help += paid; } }
+    if (a.kind === "walk") {
+      const t = this.turtles.find(x => x.id === a.turtle);
+      const lit = this.isLit(t.path), L = this.cfg.pathLen, from = t.sq;
+      const steps = this.tr(t.sp, "swim2") && !lit ? 2 : 1; // ความสามารถชนิด: มะเฟืองครีบยาว (ชุด ค)
+      for (let s = 0; s < steps; s++) {
+      if (s > 0 && this.trashAt(t.path, t.sq + 1)) break;
+      if (t.sq + 1 > L) { const gain = this.tr(t.sp, "coin2") ? 2 : 1; this.removeTurtle(t); pl.coins += gain; if (this.cfg.winRule === 2 && gain > 1) pl.help += 2; this.stats.saved++; this.stats.savedSp[t.sp] = (this.stats.savedSp[t.sp] || 0) + 1; this.ev("sea", { path:t.path, sp:t.sp, pl:pl.id }); this.log(`${pl.name} พาลูกเต่า (ทาง ${t.path+1}) ลงทะเล 🌊${this.cfg.winRule === 2 ? (gain > 1 ? " +2 ช่องรางช่วยเต่า 🤝" : "") : " +🐢 เหรียญเต่า" + (gain > 1 ? " ×" + gain : "")}${lit ? " (ฝ่าแสง)" : ""}`); return { ok:true, sea:true }; }
+      t.sq++;
+      }
+      t.stamp = ++this.stamp;
+      this.log(`${pl.name} พาลูกเต่า ทาง ${PL(t.path)} ช่อง ${from}→${t.sq}${lit ? " (ตาพร่าแสง " + paid + " แต้ม)" : ""}`);
+      if (this.cfg.redLight === 3 && this.isRed()) { const h = this._redHelp[t.id] || (this._redHelp[t.id] = []); if (!h.includes(pl.id)) h.push(pl.id); if (h.length >= 2) { this.redSea(t, pl, h.map(id => this.players[id].name).join(" + ")); return { ok:true, sea:true }; } }
+      return { ok:true };
+    }
+    if (a.kind === "cross") {
+      const t = this.turtles.find(x => x.id === a.turtle); const from = t.path;
+      t.path = wrap(t.path + a.dir); t.stamp = ++this.stamp;
+      this.log(`${pl.name} ย้ายลูกเต่า ทาง ${PL(from)}→${PL(t.path)} (ช่อง ${t.sq})`);
+      return { ok:true };
+    }
+    if (a.kind === "pawn") {
+      const from = pl.pawn; pl.pawn = a.path;
+      const tk = this.round + ":" + this.turnIdx; if (pl._turnKey !== tk) { pl._turnKey = tk; pl._leftPaths = []; } if (from !== null) pl._leftPaths.push(from); // E-19: จำทางที่ออกมาแล้วในตานี้
+      this.log(`${pl.name} ย้ายหมาก ${from===null?"ฐานประภาคาร":"ทาง "+PL(from)}→ทาง ${PL(a.path)}`);
+      return { ok:true };
+    }
+    if (a.kind === "guard") { this._apGuardRound = this.round; this.stats.guards++; pl.guardUsed++; this.log(`${pl.name} 🛡️ เฝ้ารังทาง ${PL(this.light)} (${paid} แต้ม) — รอบนี้ปู/นกกินลูกเต่าแรกเกิดไม่ได้`); return { ok:true }; }
+    if (a.kind === "trash" || a.kind === "net") {
+      const card = this.findCard(a.card); const ch = this.chests[card.chest];
+      ch.onPath = ch.onPath.filter(c => c !== card); ch.discard.push(card);
+      if (card.type === "net" && card.turtle) { const t = this.turtles.find(x => x.id === card.turtle); if (t) t.net = null; }
+      card.turtle = null; card.sq = null;
+      this.log(`${pl.name} ${card.type === "trash" ? "เก็บขยะ 🗑️" : "ปลดอวน 🎣"} ทาง ${ch.at}`);
+      return { ok:true };
+    }
+  }
+  // ---------- ② ใครต้องตัดสินใจ ----------
+  deciders() {
+    if (this.turtlesOn(this.light).length === 0) return [];
+    return this.players.filter(p => p.pawn === this.light);
+  }
+  // ---------- ③ แสงเจอเต่า ----------
+  resolveLight(decisions) {
+    const p = this.light, ch = this.chests[p]; this.stats.litVisits[p]++;
+    const n = this.turtlesOn(p).length;
+    if (n === 0) { this.log(`แสงส่องทาง ${PL(p)}: ไม่มีลูกเต่า → ไม่มีสมบัติ ไม่มีอุปสรรค`); this.ev("empty", { path:p }); return; }
+    this.stats.reveals++;
+    const deciders = this.players.filter(x => x.pawn === p);
+    // §13.31 เฝ้ารัง: คนเฝ้า = อยู่ (เสี่ยงพัง) แต่ไม่รับส่วนแบ่ง · ใช้ป้าย 1 ใบ · ไม่มีป้าย = นับเป็นอยู่
+    for (const x of deciders) if (decisions[x.id] === "guard" && !(x.guards > 0)) decisions[x.id] = "stay";
+    const guards = deciders.filter(x => decisions[x.id] === "guard");
+    for (const x of guards) { x.guards--; x.guardUsed++; this.stats.guards++; }
+    this._guarded = guards.length > 0 || this._apGuardRound === this.round;
+    const stayers = deciders.filter(x => decisions[x.id] === "stay" || decisions[x.id] === "guard");
+    const sharers = stayers.filter(x => !guards.includes(x));
+    const leavers = deciders.filter(x => decisions[x.id] !== "stay" && decisions[x.id] !== "guard");
+    if (deciders.length) this.ev("decide", { path:p, stay:sharers.map(x => x.id), guard:guards.map(x => x.id), leave:leavers.map(x => x.id) });
+    const before = this.players.map(x => x.safe + x.unsafe);
+    if (deciders.length) this.log(`ตัดสินใจ: ${deciders.map(x => x.name + (decisions[x.id]==="stay"?" 🧍อยู่":decisions[x.id]==="guard"?" 🛡️เฝ้ารัง":" 🏃ถอย")).join(" · ")}`);
+    // ถอย: เก็บเข้าช่องปลอดภัย + หมากกลับฐาน (§8.1)
+    for (const l of leavers) { l.safe += l.unsafe; l.unsafe = 0; l.pawn = null; }
+    // สมบัติก่อน (§8.2 ③)
+    const total = ch.per * n + ch.remainder; ch.remainder = 0;
+    let rem = total;
+    if (sharers.length) { const share = Math.floor(total / sharers.length); for (const s of sharers) s.unsafe += share; rem = total - share * sharers.length; }
+    if (this.cfg.remMode === 2) { /* §13.17: เศษค้างที่หีบทั้งหมด */ } else if (this.cfg.remMode === 1) { // §13.10: เศษ → คนที่อยู่ทีละ 1 ตามลำดับเล่น (เริ่มผู้เล่นคนแรก) · ไม่มีคนอยู่ → ค้างหีบ
+      const ord = this.turnOrder.length ? this.turnOrder : this.players.map(x => x.id);
+      for (const id of ord) { if (rem <= 0) break; const s = sharers.find(x => x.id === id); if (s) { s.unsafe++; rem--; } }
+    } else if (leavers.length) { const sh = Math.floor(rem / leavers.length); for (const l of leavers) l.safe += sh; rem -= sh * leavers.length; }
+    ch.remainder = rem;
+    this.ev("treasure", { path:p, total, n, gains:this.players.map((x, i) => x.safe + x.unsafe - before[i]), rem });
+    this.log(`💰 หีบ ${ch.no} เปิดสมบัติ ${ch.per}×${n}${total > ch.per * n ? ` + ค้าง ${total - ch.per * n}` : ""} = ${total}${sharers.length?` → คนอยู่ได้คนละ ${Math.floor(total/sharers.length)}`:""}${guards.length?` · คนเฝ้าไม่รับส่วนแบ่ง`:""}${this.cfg.remMode === 1 ? (sharers.length && total % sharers.length ? ` · เศษ ${total % sharers.length} แจกคนอยู่ตามลำดับเล่น` : "") : this.cfg.remMode === 0 && leavers.length ? ` · เศษให้คนถอย` : ""}${rem?` · ค้างที่หีบ ${rem}`:""}`);
+    // แล้วอุปสรรค 1 ใบ/ลูกเต่า ทีละใบ (§6.1)
+    let busted = null; // null = เปิดไม่ครบ (กองหมด) · false = เปิดครบไม่พัง · true = พัง
+    for (let i = 0; i < n; i++) {
+      if (ch.deck.length === 0) { ch.deck = shuffle(ch.discard.splice(0), this.rnd); if (ch.deck.length) this.log(`กองหีบ ${ch.no} หมด → สับใบที่ใช้แล้ว (${ch.deck.length} ใบ)`); }
+      if (ch.deck.length === 0) { this.log(`กองหีบ ${ch.no} ไม่มีการ์ดเหลือ — หยุดเปิด`); break; }
+      const card = ch.deck.pop(); this.stats.cardsDrawn++;
+      const dup = ch.onPath.some(c => c.type === card.type);
+      this._fx = {}; this.applyEffect(card, p);
+      this.ev("card", Object.assign({ path:p, card:card.type, dup, i, n }, this._fx));
+      if (dup) {
+        this.stats.busts++;
+        const lostT = stayers.map(s => { const v = s.unsafe; s.unsafe = 0; s.busted++; return `${s.name} เสีย ${v}`; });
+        this.ev("bust", { path:p, card:card.type, losses:stayers.map(s => s.id) });
+        for (const c of ch.onPath) { if (c.type === "net" && c.turtle) { const t = this.turtles.find(x => x.id === c.turtle); if (t) t.net = null; } c.turtle = null; c.sq = null; ch.discard.push(c); }
+        ch.onPath = [];
+        card.turtle = null; card.sq = null; ch.discard.push(card);
+        // ลูกเต่าที่ติดอวนจากใบนี้ (ถ้ามี) ถูกปล่อยด้วย
+        for (const t of this.turtles) if (t.net === card.id) t.net = null;
+        this.log(`💥 พัง! ${OBST[card.type].icon} ซ้ำชนิดบนทาง ${PL(p)}${lostT.length?" · "+lostT.join(" · "):" · ไม่มีคนอยู่"} · ล้างอุปสรรคทางนี้ · หยุดเปิด`, "bust");
+        busted = true; break;
+      }
+      if (card.eaten) { card.eaten = false; card.sq = null; ch.discard.push(card); } else ch.onPath.push(card);
+      if (i === n - 1) busted = false;
+    }
+    // ทดลอง S1: คนอยู่/เฝ้ารังเกิน 1 คน → เปิดเพิ่มคนละ crowdCards ใบ · นับพังอย่างเดียว (ไม่ทำผลกับลูกเต่า) · ใบที่ไม่ซ้ำเข้ากองทิ้ง
+    const extra = this.cfg.crowdCards > 0 && busted === false ? Math.max(0, stayers.length - 1) * this.cfg.crowdCards : 0;
+    const seen = new Set(ch.onPath.map(c => c.type));
+    for (let j = 0; j < extra; j++) {
+      if (ch.deck.length === 0) { ch.deck = shuffle(ch.discard.splice(0), this.rnd); }
+      if (ch.deck.length === 0) break;
+      const card = ch.deck.pop(); this.stats.cardsDrawn++; this.stats.crowdDrawn = (this.stats.crowdDrawn || 0) + 1;
+      if (seen.has(card.type)) {
+        this.stats.busts++; this.stats.crowdBusts = (this.stats.crowdBusts || 0) + 1;
+        const lostT = stayers.map(s => { const v = s.unsafe; s.unsafe = 0; s.busted++; return `${s.name} เสีย ${v}`; });
+        this.ev("bust", { path:p, card:card.type, losses:stayers.map(s => s.id), crowd:true });
+        for (const c of ch.onPath) { if (c.type === "net" && c.turtle) { const t = this.turtles.find(x => x.id === c.turtle); if (t) t.net = null; } c.turtle = null; c.sq = null; ch.discard.push(c); }
+        ch.onPath = []; ch.discard.push(card);
+        this.log(`💥 พัง (คนแน่น)! การ์ดนับพัง ${OBST[card.type].icon} ซ้ำชนิดบนทาง ${PL(p)} · ${lostT.join(" · ")} · ล้างอุปสรรคทางนี้`, "bust");
+        break;
+      }
+      seen.add(card.type); ch.discard.push(card);
+      this.log(`🃏 การ์ดนับพัง (คนแน่น) ${OBST[card.type].icon} ไม่ซ้ำ → เข้ากองทิ้ง`);
+    }
+  }
+  applyEffect(card, p) {
+    const L = this.cfg.pathLen, o = OBST[card.type];
+    if (card.type === "crab") { const t = this.backOf(p); if (t && this._guarded && t.hatched === this.round) { this._fx = { guarded:{ path:t.path, sq:t.sq, sp:t.sp } }; this.stats.guardSaves++; this.log(`${o.icon} ปูเข้าหาลูกเต่าแรกเกิด (ช่อง ${t.sq}) แต่มีคนเฝ้ารัง 🛡️ → รอด · การ์ดค้างบนทาง`); } else if (t) { this._fx = { victim:{ path:t.path, sq:t.sq, sp:t.sp }, lost:true }; this.loseTurtle(t, "crab"); this.log(`${o.icon} ปูจับลูกเต่าตัวท้าย (ช่อง ${t.sq}) 💀`); } else this.log(`${o.icon} ปู — ไม่มีลูกเต่าให้จับ (การ์ดค้าง)`); }
+    else if (card.type === "bird") { const t = this.frontOf(p); if (t && this._guarded && t.hatched === this.round) { this._fx = { guarded:{ path:t.path, sq:t.sq, sp:t.sp } }; this.stats.guardSaves++; this.log(`${o.icon} นกโฉบลูกเต่าแรกเกิด (ช่อง ${t.sq}) แต่มีคนเฝ้ารัง 🛡️ → รอด · การ์ดค้างบนทาง`); } else if (t) { this._fx = { victim:{ path:t.path, sq:t.sq, sp:t.sp }, lost:true }; this.loseTurtle(t, "bird"); this.log(`${o.icon} นกโฉบลูกเต่าตัวหน้า (ช่อง ${t.sq}) 💀`); } else this.log(`${o.icon} นก — ไม่มีลูกเต่า (การ์ดค้าง)`); }
+    else if (card.type === "trash") { const t = this.frontOf(p); card.eaten = false;
+      if (t && this.tr(t.sp, "trash")) { // ความสามารถชนิด: ตนุกินขยะ → ป่วย ถอยกลับช่อง 1 · ขยะหายไป (E-11)
+        this._fx = { sick:{ path:t.path, sq:t.sq, sp:t.sp, id:t.id } }; const from = t.sq; t.sq = 1; t.stamp = ++this.stamp; card.eaten = true;
+        this.log(`${o.icon} ${SPECIES[t.sp].th}ตัวหน้ากินขยะ (คิดว่าเป็นอาหาร) → ป่วย ถอยจากช่อง ${from} กลับช่อง 1 · การ์ดขยะเข้ากองทิ้ง`); }
+      else if (t) { card.sq = t.sq + 1; this._fx = { sq:card.sq }; this.log(`${o.icon} ขยะวาง${card.sq > L ? "ที่ทางลงทะเล" : " ช่อง " + card.sq}`); } else { card.sq = null; this.log(`${o.icon} ขยะ — ไม่มีลูกเต่า (การ์ดค้าง ไม่กันช่อง)`); } }
+    else if (card.type === "net") { const t = this.frontOf(p, true); if (t) { this._fx = { victim:{ path:t.path, sq:t.sq, sp:t.sp, id:t.id } }; t.net = card.id; card.turtle = t.id; this.log(`${o.icon} อวนจับลูกเต่าตัวหน้า (ช่อง ${t.sq}) ติดอยู่กับที่`); } else this.log(`${o.icon} อวน — ไม่มีลูกเต่าให้จับ (การ์ดค้าง)`); }
+    else if (card.type === "light") { const t = this.frontOf(p, true); if (t) { const np = wrap(p + 1); this._fx = { victim:{ path:t.path, sq:t.sq, sp:t.sp, id:t.id }, to:np }; t.path = np; t.stamp = ++this.stamp; this.log(`${o.icon} ไฟชายฝั่งพาลูกเต่าตัวหน้า ไปทาง ${np+1} ช่อง ${t.sq}`); } else this.log(`${o.icon} ไฟชายฝั่ง — ไม่มีลูกเต่า (การ์ดค้าง)`); }
+  }
+  // ---------- ④ ⑥ (ฟักย้ายไปขั้น ⓪ ต้นรอบ — §10 ข้อ 36) ----------
+  endRound() {
+    this.ev("light", { from:this.light, to:wrap(this.light + 1) });
+    this.light = wrap(this.light + 1);
+    if (this.lost >= this.cfg.loseAt) { this.finish("lost-midgame"); return; }
+    if (this.round >= this.cfg.rounds) { this.finish("dawn"); return; }
+    this.round++; this.firstPlayer = (this.firstPlayer + 1) % this.players.length;
+  }
+  checkMidLoss() { if (!this.over && this.lost >= this.cfg.loseAt) { this.finish("lost-midgame"); return true; } return false; }
+  finish(why) {
+    if (this.over) return;
+    if (why === "dawn") {
+      // §7.2 · §10 ข้อ 37: ทุกตัวที่ค้างบนบกนับเสีย · PLAN §13.26: ยกเว้นตัวที่ฟักรอบสุดท้าย (lastHatchSafe — ตาพร่า L5 ทำให้ช่วยไม่ทัน)
+      const spared = this.cfg.lastHatchSafe ? this.turtles.filter(t => t.hatched === this.cfg.rounds) : [];
+      const stuck = this.turtles.filter(t => !spared.includes(t));
+      this.ev("dawn", { stuck:stuck.map(t => ({ path:t.path, sq:t.sq, sp:t.sp })) });
+      for (const t of stuck) this.loseTurtle(t, "dawn");
+      this.log(`🌅 รุ่งสาง! ลูกเต่าค้างบนบก ${stuck.length} ตัว = เสีย${spared.length ? ` · ตัวที่เพิ่งฟักรอบสุดท้าย ${spared.length} ตัวไม่นับ (รอออกคืนถัดไป)` : ""}`, "round");
+    } else this.log(`💀 ลูกเต่าเสียครบ ${this.cfg.loseAt} ตัว — เกมจบก่อนรุ่งสาง`, "bust");
+    this.over = true;
+    const lose = this.lost >= this.cfg.loseAt;
+    const P = this.players.map(p => ({ p, treasure: p.safe + p.unsafe, coins: p.coins, help: p.help })); // §7.1 สมบัติยังไม่ปลอดภัยนับ
+    let winners, note;
+    if (this.cfg.winRule === 2) { // §13.36: คะแนน = สมบัติ + รางช่วยเต่า ÷ helpDiv (ปัดลง) · เสมอ → รางมากกว่า · แพ้ทั้งโต๊ะ = ไม่มีใครชนะ
+      if (lose) { winners = []; note = "แพ้ทั้งโต๊ะ — ไม่มีใครชนะ"; }
+      else { const sc = x => x.treasure + Math.floor(x.help / this.cfg.helpDiv); const best = Math.max(...P.map(sc));
+        let w = P.filter(x => sc(x) === best); if (w.length > 1) { const bh = Math.max(...w.map(x => x.help)); w = w.filter(x => x.help === bh); }
+        winners = w.map(x => x.p); note = `คะแนน = สมบัติ + รางช่วยเต่า÷${this.cfg.helpDiv} · ${P.map(x => x.p.name + " " + sc(x)).join(" · ")}`; }
+    } else if (this.cfg.winRule === 1) { // §13.33: คะแนน = สมบัติ + coinWeight × เหรียญเต่า · แพ้ทั้งโต๊ะ = ไม่มีใครชนะ
+      if (lose) { winners = []; note = "แพ้ทั้งโต๊ะ — ไม่มีใครชนะ"; }
+      else { const sc = x => x.treasure + this.cfg.coinWeight * x.coins; const best = Math.max(...P.map(sc));
+        let w = P.filter(x => sc(x) === best); if (w.length > 1) { const bc = Math.max(...w.map(x => x.coins)); w = w.filter(x => x.coins === bc); }
+        winners = w.map(x => x.p); note = `คะแนน = สมบัติ + ${this.cfg.coinWeight}×เหรียญเต่า · ${P.map(x => x.p.name + " " + sc(x)).join(" · ")}`; }
+    } else if (!lose) {
+      const minC = Math.min(...P.map(x => x.coins)), maxC = Math.max(...P.map(x => x.coins));
+      let pool = (minC === maxC) ? P.slice() : P.filter(x => x.coins !== minC);
+      const elim = P.filter(x => !pool.includes(x)).map(x => x.p.name);
+      const bestT = Math.max(...pool.map(x => x.treasure));
+      let w = pool.filter(x => x.treasure === bestT);
+      if (w.length > 1) { const bc = Math.max(...w.map(x => x.coins)); w = w.filter(x => x.coins === bc); }
+      winners = w.map(x => x.p);
+      note = elim.length ? `หมดสิทธิ์ (เหรียญเต่าน้อยสุด): ${elim.join(", ")}` : "เหรียญเต่าเท่ากันทั้งโต๊ะ — ไม่มีใครหมดสิทธิ์";
+    } else {
+      const maxC = Math.max(...P.map(x => x.coins));
+      let w = P.filter(x => x.coins === maxC);
+      if (w.length > 1) { const bt = Math.max(...w.map(x => x.treasure)); w = w.filter(x => x.treasure === bt); }
+      winners = w.map(x => x.p); note = "แพ้ทั้งโต๊ะ → เหรียญเต่ามากสุดชนะ";
+    }
+    this.result = { lose, winners, note, why };
+    this.log(`🏆 ${lose ? "แพ้ทั้งโต๊ะ" : "ทั้งโต๊ะรอด"} · ผู้ชนะ: ${winners.length ? winners.map(w => w.name).join(", ") : "ไม่มี"} (${note})`, "round");
+  }
+  // ---------- ข้อมูลสำหรับบอท/หน้าจอ ----------
+  // โอกาสไม่พัง ถ้าเปิด n ใบ จากกองที่เหลือ (นับจากข้อมูลเปิดเผย: ทุกใบ − บนทาง − ที่ทิ้ง)
+  // ไม่รู้ลำดับการ์ด รู้แค่ว่ากองยังมีชนิดละกี่ใบ (ทุกใบ − บนทาง − ที่ทิ้ง) · กองหมด → นับรวมที่ทิ้ง (จะถูกสับกลับ)
+  safeProb(p, n) {
+    const ch = this.chests[p];
+    let counts = {}; for (const t of ch.types) counts[t] = this.copiesOf(t);
+    for (const c of ch.onPath) counts[c.type]--;
+    const deckCounts = Object.assign({}, counts); for (const c of ch.discard) deckCounts[c.type]--;
+    if (Object.values(deckCounts).reduce((a,b) => a+b, 0) > 0) counts = deckCounts;
+    const on = new Set(ch.onPath.map(c => c.type));
+    const memo = new Map();
+    const rec = (cnt, onS, k) => {
+      if (k === 0) return 1;
+      const key = k + "|" + Object.entries(cnt).map(([t,v]) => t + v + (onS.has(t) ? "*" : "")).join(",");
+      if (memo.has(key)) return memo.get(key);
+      const tot = Object.values(cnt).reduce((a,b) => a+b, 0); let s = 1;
+      if (tot > 0) { s = 0; for (const t in cnt) { if (cnt[t] <= 0 || onS.has(t)) continue; const c2 = Object.assign({}, cnt); c2[t]--; const o2 = new Set(onS); o2.add(t); s += cnt[t] / tot * rec(c2, o2, k - 1); } }
+      memo.set(key, s); return s;
+    };
+    return rec(counts, on, Math.min(n, 6));
+  }
+}
+
+// =====================================================================
+// BOTS
+// =====================================================================
+const Bot = {
+  // เลือก action ถัดไป หรือ null = จบตา
+  chooseAction(g, pl) {
+    const mk_ = botMode(g, pl), P = PERSONAS[mk_] || PERSONAS.balanced;
+    const L = g.cfg.pathLen, roundsLeft = g.cfg.rounds - g.round; // หลังรอบนี้
+    const minCoins = Math.min(...g.players.map(x => x.coins));
+    const maxCoins = Math.max(...g.players.map(x => x.coins));
+    const behind = pl.coins === minCoins && maxCoins > minCoins; // เสี่ยงหมดสิทธิ์ (§7.1) — เท่ากันทั้งโต๊ะไม่นับ
+    const cands = [];
+    const left = pl._turnKey === g.round + ":" + g.turnIdx ? pl._leftPaths : []; // E-19: ห้ามย้ายหมากกลับทางที่ออกมาแล้วในตาเดียวกัน
+    const add = (a, score) => { if (score > 0 && !(a.kind === "pawn" && left.includes(a.path)) && g.canAct(pl, a).ok) cands.push({ a, score }); };
+    const lit = g.light, litN = g.turtlesOn(lit).length, nextLit = wrap(lit + 1);
+    // โอกาสที่การ์ด 1 ใบจากกองหีบที่แสงส่องเป็นปู/นก (ข้อมูลเปิดเผย) → ใช้วัดว่าลูกเต่าในแสงอันตรายแค่ไหน
+    const deadly = (() => { const ch = g.chests[lit]; const cnt = {}; for (const t of ch.types) cnt[t] = g.copiesOf(t); for (const c of ch.onPath.concat(ch.discard)) cnt[c.type]--; const tot = Object.values(cnt).reduce((a,b)=>a+b,0) || 1; return ((cnt.crab||0) + (cnt.bird||0)) / tot; })();
+    const danger = g.lost >= g.cfg.loseAt - 2 ? 40 : 0; // ใกล้แพ้ทั้งโต๊ะ → ทุกนิสัยรีบหนี
+    const wantTreasure = (isGreedy(mk_) || (mk_ === "balanced" && !behind)) && (pl.pawn === lit || g.apLeft >= 2);
+    const redB = g.cfg.redLight === 2 && g.isRed(), redC = g.cfg.redLight === 3 && g.isRed(), escNow = P.escW + deadly * 60 + danger; // ทดลอง แสงแดง
+    for (const t of g.turtles) {
+      if (t.net) continue;
+      const inLight = t.path === lit;
+      if (redC) { const h = g._redHelp[t.id] || []; if (h.length && !h.includes(pl.id)) add({ kind:"walk", turtle:t.id }, 150); else if (!h.length && inLight) add({ kind:"walk", turtle:t.id }, escNow + 10); }
+      const walkCost = inLight ? g.cfg.litWalkCost : 1;
+      const reachSea = g.walkDest(t) > L && !g.trashAt(t.path, t.sq + 1); // ปิดความสามารถ = t.sq === L เหมือนเดิม
+      const spW = (g.tr(t.sp, "coin2") ? 1 : 0) + (g.tr(t.sp, "loss2") ? 1 : 0); // ชนิดมีค่า/เสียแพง → บอทให้ความสำคัญ (0 เมื่อปิด)
+      if (reachSea) {
+        let s = P.seaW + (behind ? 50 : 0) + spW * 40;
+        if (inLight && roundsLeft >= 1 && wantTreasure && !danger) s -= isGreedy(mk_) ? 80 : 55; // จอดในแสงเพื่อสมบัติ
+        add({ kind:"walk", turtle:t.id }, s); continue;
+      }
+      if (inLight) {
+        // หนีแสง: ข้ามออก litCrossCost แต้ม (ข้อ 38) · ทวนเข็ม (−1) ปลอดภัยกว่า เพราะ +1 คือทางที่แสงจะส่องรอบหน้า
+        let esc = P.escW + deadly * 60 + danger + (g.tr(t.sp, "loss2") ? 30 : 0) - (wantTreasure ? g.chests[lit].per * 10 : 0);
+        add({ kind:"cross", turtle:t.id, dir:-1 }, esc);
+        add({ kind:"cross", turtle:t.id, dir:1 }, esc - 45);
+        add({ kind:"walk", turtle:t.id }, redB ? escNow + 10 : roundsLeft <= 0 ? 30 : 3); // ตาพร่า เดินแพง — ทำเมื่อไม่มีอะไรดีกว่า · แสงแดงแบบ 2 เดินถูกกว่าข้าม
+        continue;
+      }
+      // ทางมืด: เดินปกติ · ยิ่งใกล้ทะเล/ใกล้รุ่งสางยิ่งเร่ง · ทางที่แสงจะส่องรอบหน้าก็เร่ง
+      const distDark = L + 1 - t.sq;
+      let walkScore = 8 + t.sq * 4 + (t.path === nextLit ? 15 : 0) + spW * 7;
+      if (roundsLeft <= 1) walkScore += 45; else if (roundsLeft <= 3 && distDark > 2) walkScore += 20;
+      add({ kind:"walk", turtle:t.id }, walkScore);
+      // ต้อนเข้าทางที่แสงส่อง (ข้าม 1 เส้นทาง · ใช้เฉพาะเมื่อ herdBan = 0 — canAct กันไว้) — ได้สมบัติแต่ลูกเต่าจะตาพร่า
+      for (const dir of [1, -1]) {
+        if (wrap(t.path + dir) !== lit) continue;
+        const riskAfter = 1 - g.safeProb(lit, litN + 1);
+        let s = P.gateW + g.chests[lit].per * 6 - riskAfter * 60 - deadly * 40 - danger;
+        if (riskAfter > P.risk + 0.15) s -= 40;
+        add({ kind:"cross", turtle:t.id, dir }, s);
+      }
+    }
+    // เก็บขยะ / ปลดอวน บนทางที่หมากอยู่
+    if (pl.pawn !== null) for (const c of g.chests[pl.pawn].onPath) {
+      if (c.type === "trash") add({ kind:"trash", card:c.id }, P.clearW + (c.sq !== null ? 15 : -20));
+      if (c.type === "net") add({ kind:"net", card:c.id }, P.clearW + (c.turtle ? 15 : -25));
+    }
+    // ย้ายหมากไปทางที่แสงส่อง (ถ้ามีลูกเต่า) เพื่อเก็บสมบัติ
+    if (litN > 0 && pl.pawn !== lit) {
+      const others = g.cfg.crowdCards > 0 ? g.players.filter(x => x.pawn === lit).length * g.cfg.crowdCards : 0; // ทดลอง S1
+      const risk = 1 - g.safeProb(lit, litN + others);
+      let s = P.pawnW + g.chests[lit].per * litN * 4 - (risk > P.risk ? 50 : 0) - (pl.unsafe > 0 ? pl.unsafe * (1 - P.risk) : 0) * 0.5;
+      add({ kind:"pawn", path:lit }, s);
+    }
+    // ย้ายหมากไปทางที่มีขยะ/อวนขวางลูกเต่า (ถ้ายังมีแต้มพอทำต่อ)
+    if (g.apLeft >= 2) for (const ch of g.chests) {
+      if (ch.idx === pl.pawn) continue;
+      const block = ch.onPath.some(c => (c.type === "trash" && c.sq !== null && g.turtlesOn(ch.idx).length) || (c.type === "net" && c.turtle));
+      if (block) add({ kind:"pawn", path:ch.idx }, P.clearW * 0.45);
+    }
+    // ทดลอง S3: เฝ้ารังเป็น action — นโยบายเดียวกับป้าย (wantGuard) แต่ต้องจ่ายแต้ม
+    if (g.cfg.guardAP > 0 && Bot.wantGuardAP(g, pl)) {
+      if (pl.pawn === lit) add({ kind:"guard" }, 90);
+      else if (g.apLeft >= g.cfg.guardAP + 1) add({ kind:"pawn", path:lit }, 85);
+    }
+    if (!cands.length) return null;
+    cands.sort((a, b) => b.score - a.score);
+    // สุ่มเล็กน้อยในกลุ่มคะแนนใกล้กัน
+    const top = cands.filter(c => c.score >= cands[0].score - 4);
+    return top[Math.floor(g.rnd() * top.length)].a;
+  },
+  // §13.31 เฝ้ารัง: นโยบายเดียวกับที่จำลอง (PLAN §13.28/13.30 "ตามนิสัย")
+  wantGuard(g, pl) {
+    if (!(pl.guards > 0)) return false;
+    const p = g.light, ch = g.chests[p];
+    if (!g.turtlesOn(p).some(t => t.hatched === g.round)) return false;
+    const isD = c => c.type === "crab" || c.type === "bird";
+    const pd = ch.deck.length ? ch.deck.filter(isD).length / ch.deck.length : ch.discard.filter(isD).length / Math.max(1, ch.discard.length);
+    if (pd <= 0) return false;
+    const left = g.cfg.loseAt - g.lost;
+    const k = botMode(g, pl);
+    return k === "cautious" ? true : isGreedy(k) ? left <= 1 : (left <= 2 || pd >= 0.25);
+  },
+  wantGuardAP(g, pl) { // ทดลอง S3
+    const p = g.light, ch = g.chests[p];
+    if (g._apGuardRound === g.round) return false;
+    if (!g.turtlesOn(p).some(t => t.hatched === g.round)) return false;
+    const isD = c => c.type === "crab" || c.type === "bird";
+    const pd = ch.deck.length ? ch.deck.filter(isD).length / ch.deck.length : ch.discard.filter(isD).length / Math.max(1, ch.discard.length);
+    if (pd <= 0) return false;
+    const left = g.cfg.loseAt - g.lost, k = botMode(g, pl);
+    return k === "cautious" ? true : isGreedy(k) ? left <= 1 : (left <= 2 || pd >= 0.25);
+  },
+  decide(g, pl) {
+    if (Bot.wantGuard(g, pl)) return "guard";
+    const mk_ = botMode(g, pl), P = PERSONAS[mk_] || PERSONAS.balanced;
+    const n = g.turtlesOn(g.light).length;
+    const crowd = g.cfg.crowdCards > 0 ? g.deciders().filter(x => x.id !== pl.id).length * g.cfg.crowdCards : 0; // ทดลอง S1: คิดว่าคนอื่นบนทางอยู่ด้วย
+    const risk = 1 - g.safeProb(g.light, n + crowd);
+    if (risk > P.risk) return "leave";
+    if (pl.unsafe >= P.bank && risk > 0.05) return "leave";
+    return "stay";
+  }
+};
+
+// =====================================================================
+// SIM — บอทล้วน ไม่วาดหน้าจอ
+// =====================================================================
+function playHeadless(g) {
+  let guard = 0;
+  while (!g.over && guard++ < 1000) {
+    g.startActionPhase();
+    for (;;) {
+      const pl = g.currentPlayer();
+      let k = 0;
+      while (g.apLeft > 0 && k++ < 20) { const a = Bot.chooseAction(g, pl); if (!a) break; const r = g.act(pl, a); if (!r.ok) break; }
+      if (g.endTurn()) break;
+    }
+    const dec = {}; for (const d of g.deciders()) dec[d.id] = Bot.decide(g, d);
+    g.resolveLight(dec);
+    if (g.checkMidLoss()) break;
+    g.endRound();
+  }
+  if (!g.over) throw new Error("เกมไม่จบ (guard)");
+  return g;
+}
+function simulate(N, cfg, personas, baseSeed) {
+  const agg = { games:0, lose:0, lost:0, saved:0, busts:0, hatched:0, lostBy:{crab:0,bird:0,dawn:0}, wins:{}, plays:{}, endEarly:0, treasure:0 };
+  for (let i = 0; i < N; i++) {
+    const ps = personas.map((p, k) => { const per = p === "random" ? ["cautious","balanced","greedy"][Math.floor(Math.random()*3)] : p; return { name:`บอท${k+1}`, bot:true, persona:per }; });
+    const g = playHeadless(new Game(cfg, ps, (baseSeed + i) >>> 0));
+    const r = g.result; agg.games++; if (r.lose) agg.lose++; if (r.why === "lost-midgame") agg.endEarly++;
+    agg.lost += g.lost; agg.saved += g.stats.saved; agg.busts += g.stats.busts; agg.hatched += g.stats.hatched;
+    for (const k in g.stats.lostBy) agg.lostBy[k] += g.stats.lostBy[k];
+    for (const p of g.players) { agg.plays[p.persona] = (agg.plays[p.persona]||0) + 1; agg.treasure += p.safe + p.unsafe; }
+    for (const w of r.winners) agg.wins[w.persona] = (agg.wins[w.persona]||0) + 1 / r.winners.length;
+  }
+  return agg;
+}
+
+// =====================================================================
+// TESTS — ชุดทดสอบกฎเฉพาะจุด
+// =====================================================================
+function runTests() {
+  const LAY0 = DEFAULT_CFG.layout; DEFAULT_CFG.layout = 0; // PLAN §13.43: ชุดทดสอบเดิมเขียนตามผังตายตัว · ทดสอบผังบันไดแยกท้ายชุด
+  try {
+  const out = []; const ok = (name, cond, extra) => out.push({ name, pass: !!cond, extra: extra || "" });
+  const mk = (seed) => new Game({}, [{name:"A",bot:true,persona:"balanced"},{name:"B",bot:true,persona:"balanced"}], seed || 1);
+  const OLDV = { perPoor:1, perMid:2, perRich:3 }; // ค่าหีบก่อน §13.17 — ใช้ทดสอบกฎเศษแบบเก่าที่ยังเปิดได้ในโหมดนักออกแบบ
+  // 1 ตั้งเกม
+  { const g = mk(); ok("ตั้งเกม: ไข่รวม 14", g.chests.reduce((s,c)=>s+c.eggs,0) === 14);
+    ok("ตั้งเกม: การ์ดรวม 65 (ปู/นก ชนิดละ 1 · อื่น 3)", g.chests.reduce((s,c)=>s+c.deck.length,0) === 65, g.chests.map(c=>c.deck.length).join("/"));
+    ok("ตั้งเกม: แสงเริ่มตำแหน่ง B", g.light === 1); ok("ตั้งเกม: หมากที่ฐาน", g.players.every(p => p.pawn === null)); }
+  { const g3 = new Game({}, [1,2,3].map(i => ({name:"P"+i})), 1), g4 = new Game({}, [1,2,3,4].map(i => ({name:"P"+i})), 1), gx = new Game({ap:5}, [1,2,3].map(i => ({name:"P"+i})), 1);
+    ok("แต้มอัตโนมัติ: 3 คน = 4 แต้ม · 4 คน = 3 แต้ม (§10 ข้อ 9)", g3.cfg.ap === 4 && g4.cfg.ap === 3);
+    ok("แต้มกำหนดเองในหน้าตั้งเกมยังใช้ได้", gx.cfg.ap === 5); }
+  // 2 แสง/ฟัก ครบ 14 รอบ (ไม่มีลูกเต่าถูกพาลงทะเล/เสีย → ดูแค่การหมุน)
+  { const g = mk(); const seen = Array(7).fill(0);
+    let hatchInLight = true;
+    for (let r = 1; r <= 14; r++) { seen[g.light]++; const before = g.turtles.length; g.startActionPhase(); if (g.turtles.length !== before + 1 || g.turtles[g.turtles.length-1].path !== g.light) hatchInLight = false; while(!g.endTurn()); const save = g.turtles.slice(); g.turtles = []; g.resolveLight({}); g.turtles = save; g.lost = 0; if (r < 14) g.endRound(); }
+    ok("แสง: ทุกหีบโดน 2 ครั้ง", seen.every(x => x === 2), seen.join(","));
+    ok("ฟัก: ทุกรอบฟัก 1 ตัวบนทางที่แสงส่อง", hatchInLight);
+    ok("ฟัก: 14 ตัว", g.stats.hatched === 14); ok("รอบสุดท้ายจบที่ตำแหน่ง A (หีบรวย)", g.logs.some(l => l.msg.includes("รอบ 14 — แสงส่องเส้นทาง A"))); }
+  // helper ตั้งสถานะเอง
+  const setDeck = (g, p, types) => { g.chests[p].deck = types.map(t => ({ id:++g.uid, type:t, chest:p })).reverse(); };
+  const T = (g, path, sq) => { const t = { id:++g.uid, path, sq, stamp:++g.stamp, net:null, hatched:0 }; g.turtles.push(t); return t; };
+  // 3 ปู/นก
+  { const g = mk(); g.light = 2; const a = T(g,2,1), b = T(g,2,3); setDeck(g, 2, ["crab"]);
+    g.turtles = g.turtles.filter(t => t === a || t === b); // ทาง 3 มี 2 ตัว → เปิด 2 ใบ แต่กองมี 1 + ทิ้ง 0
+    g.chests[2].discard = []; g.resolveLight({});
+    ok("ปู: จับตัวท้าย (ช่อง 1)", !g.turtles.includes(a) && g.turtles.includes(b)); }
+  { const g = mk(); g.light = 3; const a = T(g,3,2), b = T(g,3,4); setDeck(g, 3, ["bird"]); g.chests[3].discard = []; g.resolveLight({});
+    ok("นก: โฉบตัวหน้า (ช่อง 4)", g.turtles.includes(a) && !g.turtles.includes(b)); }
+  // 4 ขยะ + กันช่อง + ช่อง 5 → ทางลงทะเล (E)
+  { const g = mk(); g.light = 1; const a = T(g,1,5); setDeck(g,1,["trash"]); g.chests[1].discard = []; g.resolveLight({});
+    const c = g.chests[1].onPath[0]; ok("ขยะ: ตัวหน้าช่อง 5 → วางทางลงทะเล (sq 6)", c && c.sq === 6);
+    g.startActionPhase(); const pl = g.players[g.turnOrder[0]]; ok("ขยะ: ลงทะเลไม่ได้", !g.canAct(pl, {kind:"walk", turtle:a.id}).ok);
+    ok("เก็บขยะ: หมากต้องอยู่ทางเดียวกัน", !g.canAct(pl, {kind:"trash", card:c.id}).ok);
+    pl.pawn = 1; ok("เก็บขยะ: อยู่ทางเดียวกันแล้วเก็บได้", g.act(pl, {kind:"trash", card:c.id}).ok && g.chests[1].onPath.length === 0); }
+  // 5 อวน: ติด เดิน/ข้ามไม่ได้ · ปลด 2 แต้ม
+  { const g = mk(); g.light = 4; const a = T(g,4,3); setDeck(g,4,["net"]); g.chests[4].discard = []; g.resolveLight({});
+    g.startActionPhase(); const pl = g.players[g.turnOrder[0]];
+    ok("อวน: ติด → เดินไม่ได้", a.net && !g.canAct(pl,{kind:"walk",turtle:a.id}).ok && !g.canAct(pl,{kind:"cross",turtle:a.id,dir:1}).ok);
+    pl.pawn = 4; const c = g.chests[4].onPath[0]; g.apLeft = 1; ok("ปลดอวน: แต้ม 1 ไม่พอ", !g.canAct(pl,{kind:"net",card:c.id}).ok);
+    g.apLeft = 2; ok("ปลดอวน: 2 แต้ม ปลดได้", g.act(pl,{kind:"net",card:c.id}).ok && !a.net && g.apLeft === 0); }
+  // 6 ไฟชายฝั่ง: ตัวหน้า → ทางถัดไปตามเข็ม ช่องเดิม (F: ไม่โดนเปิดซ้ำ)
+  { const g = mk(); g.light = 6; const a = T(g,6,2); setDeck(g,6,["light"]); g.chests[6].discard = []; setDeck(g,0,["crab","crab"]); g.resolveLight({});
+    ok("ไฟชายฝั่ง: ไปทาง A (wrap) ช่องเดิม", a.path === 0 && a.sq === 2); ok("ไฟชายฝั่ง: ไม่โดนเปิดกองทางใหม่", g.turtles.includes(a) && g.chests[0].deck.length === 2); }
+  // 7 ซ้ำ = พัง · หยุดเปิด · สมบัติหาย · ล้างทาง (G: การ์ดไม่มีเต่าก็นับ)
+  { const g = mk(); g.light = 1; T(g,1,1); T(g,1,1); T(g,1,2); setDeck(g,1,["trash","trash","crab"]); g.chests[1].discard = [];
+    g.players[0].pawn = 1; g.players[1].pawn = 1; g.players[0].unsafe = 4;
+    g.resolveLight({0:"stay", 1:"leave"});
+    ok("สมบัติ: หีบจน 3×3 = 9 · คนอยู่คนเดียวได้ 9 (§13.17)", g.logs.some(l => l.msg.includes("3×3 = 9 → คนอยู่ได้คนละ 9")));
+    ok("พัง: เปิดใบที่ 2 ซ้ำ → หยุด (ใบ crab ยังในกอง)", g.chests[1].deck.length === 1 && g.stats.busts === 1);
+    ok("พัง: คนอยู่เสียสมบัติยังไม่ปลอดภัย", g.players[0].unsafe === 0);
+    ok("พัง: ล้างอุปสรรคทางนี้", g.chests[1].onPath.length === 0);
+    ok("ถอย: หมากกลับฐาน", g.players[1].pawn === null); }
+  // 8 แบ่งสมบัติ + เศษ (N) + ไม่มีใครอยู่ (O)
+  { const g = mk(); g.light = 0; T(g,0,1); T(g,0,2); g.chests[0].remainder = 1; setDeck(g,0,["trash","net"]); g.chests[0].discard = [];
+    g.players[0].pawn = 0; g.players[1].pawn = 0; g.resolveLight({0:"stay",1:"stay"});
+    ok("สมบัติ: รวย 5×2 + ค้าง 1 = 11 → คนละ 5 · หารไม่ลง 1 ค้างที่หีบ (§13.17)", g.players[0].unsafe === 5 && g.players[1].unsafe === 5 && g.chests[0].remainder === 1); }
+  { const g = new Game({}, [1,2,3,4].map(i => ({name:"P"+i})), 1); g.light = 1; T(g,1,1); setDeck(g,1,["net"]); g.chests[1].discard = [];
+    g.players.forEach(p => p.pawn = 1); g.resolveLight({0:"stay",1:"stay",2:"stay",3:"stay"});
+    ok("เศษค้างหีบ: หีบจน 3 หาร 4 คน = คนละ 0 · ค้าง 3 ไว้รอบหน้า (§13.17)", g.players.every(p => p.unsafe === 0) && g.chests[1].remainder === 3); }
+  { const g = new Game(Object.assign({}, OLDV, { remMode:1 }), [{name:"A"},{name:"B"}], 1); g.light = 0; T(g,0,1); T(g,0,2); g.chests[0].remainder = 1; setDeck(g,0,["trash","net"]); g.chests[0].discard = [];
+    g.players[0].pawn = 0; g.players[1].pawn = 0; g.resolveLight({0:"stay",1:"stay"});
+    ok("เศษตามลำดับ (โหมด 1 · ค่าเก่า): รวย 3×2 + เศษค้าง 1 = 7 → คนละ 3 · เศษ 1 → คนอยู่คนแรกตามลำดับ · ค้าง 0", g.players[0].unsafe === 4 && g.players[1].unsafe === 3 && g.chests[0].remainder === 0); }
+  { const g = mk(); g.light = 0; T(g,0,1); setDeck(g,0,["trash"]); g.chests[0].discard = [];
+    g.players[0].pawn = 0; g.players[1].pawn = 0; g.resolveLight({0:"stay",1:"leave"});
+    ok("สมบัติ: รวย 5 → คนอยู่ 5 · คนถอยได้ 0", g.players[0].unsafe === 5 && g.players[1].safe === 0); }
+  { const g = mk(); g.light = 0; T(g,0,1); setDeck(g,0,["net"]); g.chests[0].discard = [];
+    g.players[0].pawn = 0; g.players[1].pawn = 0; g.resolveLight({0:"leave",1:"leave"});
+    ok("N: ทุกคนถอย → ไม่มีใครได้ · สมบัติค้างที่หีบ 5", g.players[0].safe === 0 && g.players[1].safe === 0 && g.chests[0].remainder === 5); }
+  { const g = new Game(Object.assign({}, OLDV, { remMode:1 }), [{name:"A"},{name:"B"},{name:"C"}], 1); g.light = 0; T(g,0,1); g.chests[0].remainder = 2; setDeck(g,0,["net"]); g.chests[0].discard = []; g.turnOrder = [1,2,0];
+    g.players.forEach(p => p.pawn = 0); g.resolveLight({0:"stay",1:"stay",2:"stay"});
+    ok("เศษ: 3+2 = 5 หาร 3 = คนละ 1 · เศษ 2 → ตามลำดับเล่น B, C (A ผู้อยู่ท้าย)", g.players[1].unsafe === 2 && g.players[2].unsafe === 2 && g.players[0].unsafe === 1 && g.chests[0].remainder === 0); }
+  { const g = new Game(Object.assign({}, OLDV, { remMode:1 }), [{name:"A"},{name:"B"},{name:"C"}], 1); g.light = 0; T(g,0,1); setDeck(g,0,["net"]); g.chests[0].discard = []; g.turnOrder = [2,0,1];
+    g.players.forEach(p => p.pawn = 0); g.resolveLight({0:"stay",1:"stay",2:"leave"});
+    ok("เศษ: คนถอย (C) ไม่ได้แม้มาก่อนในลำดับ · 3 หาร 2 = 1 · เศษ 1 → A", g.players[2].safe === 0 && g.players[0].unsafe === 2 && g.players[1].unsafe === 1); }
+  { const g = new Game(Object.assign({}, OLDV, { remMode:0 }), [{name:"A"},{name:"B"}], 1); g.light = 0; T(g,0,1); setDeck(g,0,["net"]); g.chests[0].discard = [];
+    g.players[0].pawn = 0; g.players[1].pawn = 0; g.resolveLight({0:"leave",1:"leave"});
+    ok("เศษโหมด 0 (ค่าเก่า): ทุกคนถอย → 3 หาร 2 = คนละ 1 ค้าง 1 (แบบเดิม)", g.players[0].safe === 1 && g.players[1].safe === 1 && g.chests[0].remainder === 1); }
+  { const g = mk(); g.light = 0; T(g,0,1); setDeck(g,0,["net"]); g.chests[0].discard = []; g.resolveLight({});
+    ok("O: ไม่มีหมาก → สมบัติค้างที่หีบ 5 · อุปสรรคยังเปิด", g.chests[0].remainder === 5 && g.chests[0].onPath.length === 1); }
+  // 9 ตาพร่าแสง (§10 ข้อ 36): ในแสง 2 แต้ม = 1 ช่อง · ข้ามออกจากแสง 3 แต้ม (ข้อ 38) · ลงทะเลได้เหรียญ
+  { const g = mk(); g.light = 2; const a = T(g,2,1); g.startActionPhase(); const pl = g.currentPlayer();
+    g.act(pl,{kind:"walk",turtle:a.id}); ok("ตาพร่า: ในแสง 2 แต้ม = 1 ช่อง", a.sq === 2 && g.apLeft === 1);
+    ok("ตาพร่า: เหลือ 1 แต้ม เดินในแสงไม่ได้", !g.canAct(pl,{kind:"walk",turtle:a.id}).ok);
+    g.apLeft = 2; ok("ข้ามออกจากแสง: 2 แต้มไม่พอ", !g.canAct(pl,{kind:"cross",turtle:a.id,dir:-1}).ok);
+    g.apLeft = 3; ok("ข้ามออกจากแสง: 3 แต้ม", g.act(pl,{kind:"cross",turtle:a.id,dir:-1}).ok && a.path === 1 && g.apLeft === 0);
+    g.apLeft = 3; g.act(pl,{kind:"walk",turtle:a.id}); ok("พ้นแสงแล้ว 1 แต้ม = 1 ช่อง", a.sq === 3 && g.apLeft === 2);
+    ok("ห้ามย้ายลูกเต่าเข้าทางที่แสงส่อง (§13.13)", !g.canAct(pl,{kind:"cross",turtle:a.id,dir:1}).ok && a.path === 1 && g.apLeft === 2);
+    ok("ย้ายข้างทางมืด → ทางมืด ยัง 1 แต้ม", g.act(pl,{kind:"cross",turtle:a.id,dir:-1}).ok && a.path === 0 && g.apLeft === 1); }
+  { const g = new Game({ herdBan:0 }, [{name:"A"},{name:"B"}], 1); g.light = 2; const a = T(g,1,3); g.startActionPhase(); g.light = 2; const pl = g.currentPlayer(); g.apLeft = 3;
+    ok("ปิดกฎห้าม (0): ย้ายเข้าแสงได้ 1 แต้ม (แบบเดิม)", g.act(pl,{kind:"cross",turtle:a.id,dir:1}).ok && a.path === 2 && g.apLeft === 2); }
+  { const g = mk(); g.light = 2; const a = T(g,2,5); g.startActionPhase(); const pl = g.currentPlayer();
+    ok("ตาพร่า: ช่อง 5 ในแสง ลงทะเล 2 แต้ม + เหรียญเต่า", g.act(pl,{kind:"walk",turtle:a.id}).sea && pl.coins === 1 && g.apLeft === 1); }
+  { const g = mk(); g.startActionPhase(); const h = g.turtles[0];
+    ok("ฟักในแสง: ต้นรอบ 1 ฟักที่ทาง 2 ช่อง 1", g.turtles.length === 1 && h.path === 1 && h.sq === 1 && g.chests[1].eggs === 1);
+    g.apLeft = 3; ok("ลูกเต่าแรกเกิดตาพร่า: รอบที่ฟักย้ายข้างไม่ได้ (L5)", !g.canAct(g.players[0],{kind:"cross",turtle:h.id,dir:-1}).ok);
+    ok("ลูกเต่าแรกเกิดตาพร่า: เดินหน้าได้ 2 แต้ม", g.canAct(g.players[0],{kind:"walk",turtle:h.id}).ok && g.actionCost({kind:"walk",turtle:h.id}) === 2);
+    g.round++; ok("ลูกเต่าแรกเกิดตาพร่า: รอบถัดไปย้ายข้างได้", g.canAct(g.players[0],{kind:"cross",turtle:h.id,dir:-1}).ok); }
+  { const g = new Game({ newbornDazzle:0 }, [{name:"A"},{name:"B"},{name:"C"}], 1); g.startActionPhase(); g.apLeft = 3;
+    ok("ปิดตาพร่าแรกเกิด: ย้ายข้างได้ทันที", g.canAct(g.players[0],{kind:"cross",turtle:g.turtles[0].id,dir:-1}).ok); }
+  { const g = new Game({}, [{name:"A"},{name:"B"},{name:"C"}], 1); const n = t => g.chests.reduce((s,c)=>s+c.deck.filter(x=>x.type===t).length,0);
+    ok("กอง: ปู 6 ใบ · นก 5 ใบ (ชนิดละ 1 ต่อกอง)", n("crab") === 6 && n("bird") === 5, n("crab")+"/"+n("bird")); }
+  { const g = mk(); g.light = 2; const a = T(g,0,1); g.startActionPhase(); const pl = g.currentPlayer(); let n = 0;
+    while (g.turtles.includes(a)) { g.apLeft = 3; g.act(pl,{kind:"walk",turtle:a.id}); n++; }
+    ok("ในมืด: 5 แต้มจากช่อง 1 ถึงทะเล", n === 5); }
+  // 10 หน้าสุดเสมอ → มาก่อน (D)
+  { const g = mk(); const a = T(g,3,2), b = T(g,3,2); ok("หน้าสุดเสมอ → ตัวที่มาก่อน", g.frontOf(3) === a); ok("ท้ายสุดเสมอ → ตัวที่มาทีหลัง", g.backOf(3) === b); }
+  // 11 ผู้ชนะ
+  { const g = new Game({ winRule:0 }, [{name:"A"},{name:"B"},{name:"C"}], 3); g.players[0].coins=2; g.players[1].coins=1; g.players[2].coins=1; g.players[0].safe=1; g.players[1].safe=9; g.players[2].safe=9; g.round=g.cfg.rounds; g.turtles=[]; g.finish("dawn");
+    ok("ผู้ชนะ: B,C เหรียญน้อยสุดเท่ากัน → หมดสิทธิ์ทั้งคู่ → A ชนะ", g.result.winners.length===1 && g.result.winners[0].name==="A"); }
+  { const g = new Game({ winRule:0 }, [{name:"A"},{name:"B"}], 3); g.players[0].coins=0; g.players[1].coins=0; g.players[0].unsafe=5; g.players[1].safe=4; g.turtles=[]; g.finish("dawn");
+    ok("ผู้ชนะ: เหรียญเท่ากันทั้งโต๊ะ → สมบัติ (รวมยังไม่ปลอดภัย) มากสุด", g.result.winners[0].name==="A"); }
+  { const g = new Game({ winRule:0 }, [{name:"A"},{name:"B"}], 3); g.lost = g.cfg.loseAt; g.players[0].coins=1; g.players[1].coins=3; g.players[0].safe=20; g.turtles=[]; g.finish("lost-midgame");
+    ok("(แบบเดิม winRule 0) แพ้ทั้งโต๊ะ: เหรียญเต่ามากสุดชนะ", g.result.lose && g.result.winners[0].name==="B"); }
+  // 11b ผู้ชนะแบบใหม่ (PLAN §13.33)
+  { const g = new Game({ winRule:1 }, [{name:"A"},{name:"B"},{name:"C"}], 3); g.players[0].coins=1; g.players[0].safe=9; g.players[1].coins=4; g.players[1].safe=3; g.players[2].coins=1; g.players[2].unsafe=8; g.turtles=[]; g.finish("dawn");
+    ok("คะแนน = สมบัติ + 2×เหรียญ: B (3+8=11) ชนะ A (9+2=11)? เสมอ → เหรียญมากกว่า B", g.result.winners.length===1 && g.result.winners[0].name==="B"); }
+  { const g = new Game({ winRule:1 }, [{name:"A"},{name:"B"},{name:"C"}], 3); g.players[0].coins=1; g.players[1].coins=1; g.players[2].coins=5; g.players[0].safe=20; g.turtles=[]; g.finish("dawn");
+    ok("ไม่มีหมดสิทธิ์: เหรียญน้อยสุดเสมอกันยังชนะได้ (A 22)", g.result.winners[0].name==="A"); }
+  { const g = new Game({ winRule:1 }, [{name:"A"},{name:"B"}], 3); g.players[0].coins=2; g.players[0].safe=3; g.players[1].coins=2; g.players[1].safe=3; g.turtles=[]; g.finish("dawn");
+    ok("คะแนนและเหรียญเสมอ = ชนะร่วม", g.result.winners.length===2); }
+  { const g = new Game({}, [{name:"A"},{name:"B"}], 3); g.lost = g.cfg.loseAt; g.players[0].coins=1; g.players[1].coins=5; g.turtles=[]; g.finish("lost-midgame");
+    ok("แพ้ทั้งโต๊ะ = ไม่มีใครชนะ", g.result.lose && g.result.winners.length===0); }
+  // 11c รางช่วยเต่า (PLAN §13.36)
+  { const g = new Game({}, [{name:"A"},{name:"B"},{name:"C"}], 3); g.players[0].help=7; g.players[0].safe=5; g.players[1].help=0; g.players[1].safe=8; g.players[2].help=20; g.players[2].unsafe=0; g.turtles=[]; g.finish("dawn");
+    ok("คะแนน = สมบัติ + ราง÷2 ปัดลง: A 5+3=8 · B 8 · C 10 → C", g.result.winners.length===1 && g.result.winners[0].name==="C"); }
+  { const g = new Game({}, [{name:"A"},{name:"B"}], 3); g.players[0].help=7; g.players[0].safe=5; g.players[1].help=0; g.players[1].safe=8; g.turtles=[]; g.finish("dawn");
+    ok("คะแนนเสมอ 8–8 → รางมากกว่า (A)", g.result.winners.length===1 && g.result.winners[0].name==="A"); }
+  { const g = new Game({}, [{name:"A"},{name:"B"}], 3); g.lost = g.cfg.loseAt; g.players[0].help=30; g.turtles=[]; g.finish("lost-midgame");
+    ok("ราง: แพ้ทั้งโต๊ะ = ไม่มีใครชนะ", g.result.lose && g.result.winners.length===0); }
+  { const g = mk(); const pl = g.players[0]; const a = T(g,3,1); g.apLeft = 3; g.act(pl,{kind:"walk",turtle:a.id});
+    ok("ราง: เดินลูกเต่าในที่มืด 1 แต้ม = 1 ช่อง", pl.help === 1 && pl.coins === 0); }
+  { const g = mk(); const pl = g.players[0]; const a = T(g,g.light,2); g.apLeft = 3; const c = g.actionCost({kind:"walk",turtle:a.id}); g.act(pl,{kind:"walk",turtle:a.id});
+    ok("ราง: เดินในแสง (ตาพร่า) นับตามแต้มที่จ่าย", c === 2 && pl.help === 2); }
+  { const g = mk(); const pl = g.players[0]; pl.pawn = 3; g.apLeft = 3; g.act(pl,{kind:"pawn",path:4});
+    ok("ราง: ย้ายหมากไม่นับ", pl.help === 0); }
+  // E-19 บอทไม่ย้ายหมากไป-กลับในตาเดียว
+  { let n = 0; for (let i = 0; i < 20; i++) { const g = playHeadless(new Game({}, ["balanced","cautious","greedy","balanced"].map((p,k)=>({name:"B"+k,bot:true,persona:p})), 900 + i));
+      const L = g.logs.map(l => l.msg.match(/^(\S+) ย้ายหมาก (.+)→(.+)$/));
+      for (let j = 1; j < L.length; j++) if (L[j-1] && L[j] && L[j-1][1] === L[j][1] && L[j-1][2] === L[j][3] && L[j-1][3] === L[j][2] && L[j-1][2] !== "ฐานประภาคาร") n++; }
+    ok("E-19: บอทไม่ย้ายหมากไป-กลับ (20 เกม)", n === 0); }
+  // §13.40 บอทเก่ง
+  { ok("บอทเก่ง: มีในรายการนิสัย · เล่นแบบโลภ", !!PERSONAS.expert && isGreedy("expert") && PERSONAS.expert.bank === 8 && !isGreedy("balanced")); }
+  { const g = mk(); const pl = g.players[0]; pl.persona = "expert"; pl.pawn = g.light; T(g, g.light, 2); g.safeProb = () => 0.8; pl.unsafe = 8;
+    const d1 = Bot.decide(g, pl); pl.unsafe = 7; const d2 = Bot.decide(g, pl); pl.persona = "greedy"; pl.unsafe = 20; const d3 = Bot.decide(g, pl);
+    ok("บอทเก่ง: กอง ≥8 + เสี่ยง 20% → ถอย · กอง 7 → อยู่ · โลภกอง 20 → อยู่", d1 === "leave" && d2 === "stay" && d3 === "stay"); }
+  { const g = mk(); const pl = g.players[0]; pl.persona = "expert"; g.lost = g.cfg.loseAt - 2; const a = botMode(g, pl); g.lost = g.cfg.loseAt - 1; const b = botMode(g, pl); pl.persona = "greedy"; const c = botMode(g, pl);
+    ok("บอทเก่งกลัวแพ้: เหลือ 2 → เก่ง · เหลือ 1 → ระวัง · โลภไม่เปลี่ยน", a === "expert" && b === "cautious" && c === "greedy"); }
+  { const g = playHeadless(new Game({}, ["expert","cautious","greedy","balanced"].map((p,k)=>({name:"B"+k,bot:true,persona:p})), 77)); ok("บอทเก่ง: เล่นจนจบเกมได้", !!g.result); }
+  { const g = mk(); const pl = g.players[0]; const a = T(g,3,5); g.apLeft = 3; g.act(pl,{kind:"walk",turtle:a.id});
+    ok("ราง: ลงทะเลได้แค่แต้มที่จ่าย (ไม่มีโบนัส) · เหรียญยังนับไว้ภายใน", pl.help === 1 && pl.coins === 1); }
+  // 12 รุ่งสาง: ตัวที่ค้างนับเสีย ยกเว้นตัวที่ฟักรอบ 14 (PLAN §13.26) · ปิดตัวเลือก = นับทุกตัว (§10 ข้อ 37)
+  { const g = mk(); g.round = 14; T(g,0,1).hatched = 14; T(g,1,3).hatched = 5; g.finish("dawn");
+    ok("รุ่งสาง: ตัวที่ฟักรอบ 14 ไม่นับ · ตัวอื่นที่ค้างนับเสีย (§13.26)", g.lost === 1 && g.stats.lostBy.dawn === 1); }
+  { const g = new Game({ lastHatchSafe:0 }, [{name:"A"},{name:"B"}], 1); g.round = 14; T(g,0,1).hatched = 14; T(g,1,3).hatched = 5; g.finish("dawn");
+    ok("ปิดข้อยกเว้น (0): ตัวที่ฟักรอบ 14 นับเสียด้วย (แบบ §10 ข้อ 37)", g.lost === 2 && g.stats.lostBy.dawn === 2); }
+  { const g = mk(); ok("ค่าตั้งต้น: แพ้ที่ 4 · ป้ายเฝ้ารังคนละ 1 (§13.31)", g.cfg.loseAt === 4 && g.cfg.guardTokens === 1 && g.players.every(p => p.guards === 1)); }
+  // 14 เฝ้ารัง (PLAN §13.31 · ตรวจตาม E-18)
+  { const g = mk(); g.round = 3; g.light = 2; g.chests[2].discard = []; g.chests[2].onPath = []; g.chests[2].remainder = 0; const nb = T(g,2,1); nb.hatched = 3; setDeck(g,2,["crab"]);
+    g.players.forEach(p => { p.pawn = 2; p.unsafe = 5; }); const per = g.chests[2].per; g.resolveLight({0:"guard",1:"stay"});
+    ok("เฝ้ารัง: ปูมา ลูกเต่าแรกเกิดรอด · การ์ดค้างบนทาง", g.lost === 0 && g.turtles.includes(nb) && g.chests[2].onPath.some(c => c.type === "crab"));
+    ok("เฝ้ารัง: คนเฝ้าไม่รับส่วนแบ่ง · ใช้ป้าย · หมากอยู่ทางเดิม", g.players[0].unsafe === 5 && g.players[0].guards === 0 && g.players[0].pawn === 2);
+    ok("เฝ้ารัง: คนอยู่ได้ส่วนแบ่งทั้งหมด", g.players[1].unsafe === 5 + per); }
+  { const g = mk(); g.round = 3; g.light = 2; g.chests[2].discard = []; g.chests[2].onPath = [{ id:++g.uid, type:"trash", chest:2, sq:2 }]; const nb = T(g,2,1); nb.hatched = 3; setDeck(g,2,["trash"]);
+    g.players.forEach(p => { p.pawn = 2; p.unsafe = 5; }); g.resolveLight({0:"guard",1:"leave"});
+    ok("เฝ้ารัง: พัง → คนเฝ้าเสียสมบัติไม่ปลอดภัยเหมือนคนอยู่ (E-18)", g.players[0].unsafe === 0 && g.players[0].safe === 0 && g.players[1].safe === 5); }
+  { const g = mk(); g.round = 3; g.light = 2; g.chests[2].discard = []; g.chests[2].onPath = []; const old = T(g,2,3); old.hatched = 1; setDeck(g,2,["crab"]);
+    g.players.forEach(p => p.pawn = 2); g.resolveLight({0:"guard",1:"stay"});
+    ok("เฝ้ารัง: กันเฉพาะลูกเต่าที่เพิ่งฟัก · ตัวโตยังโดนปู", g.lost === 1); }
+  { const g = mk(); g.players[0].guards = 0; g.round = 3; g.light = 2; g.chests[2].discard = []; g.chests[2].onPath = []; const nb = T(g,2,1); nb.hatched = 3; setDeck(g,2,["bird"]);
+    g.players.forEach(p => p.pawn = 2); g.resolveLight({0:"guard",1:"stay"});
+    ok("เฝ้ารัง: ไม่มีป้าย → นับเป็นอยู่ · นกกินตามปกติ", g.lost === 1); }
+  { const g = new Game({ guardTokens:0 }, [{name:"A"},{name:"B"}], 1); ok("ปิดกฎ (guardTokens 0): ไม่มีป้าย", g.players.every(p => p.guards === 0)); }
+  // 13 จำลอง 1000 เกมไม่ error
+  let simErr = null; try { simulate(1000, {}, ["random","random","random","random"], 12345); } catch (e) { simErr = e.message; }
+  ok("จำลอง 1,000 เกม (บอท 4 ตัว) ไม่มี error", !simErr, simErr || "");
+  // 14 ความสามารถชนิดเต่า (PLAN §11.5) — ทดลอง · ปิดไว้ = กติกาเดิม
+  const mkT = (set) => new Game({ traits:set }, [{name:"A",bot:true,persona:"balanced"},{name:"B",bot:true,persona:"balanced"}], 1);
+  const TS = (g, path, sq, sp) => { const t = T(g, path, sq); t.sp = sp; return t; };
+  { const g = mk(); ok("ชนิด·ปิด: ไข่รวม 14 · ไม่มีความสามารถ", g.chests.reduce((s,c)=>s+c.eggs,0) === 14 && !g.traits); }
+  { const g = mkT("A"); g.light = 6; g.startActionPhase(); ok("ชนิด·หญ้า: แสงส่องหีบ 7 → ฟักพร้อมกัน 2 ตัว (ไข่รวมยัง 14)", g.turtles.length === 2 && g.turtles.every(t => t.sp === "olive" && t.sq === 1) && g.chests[6].eggs === 0 && g.chests.reduce((s,c)=>s+c.eggs,0) === 12); }
+  { const g = mkT("A"); g.startActionPhase(); ok("ชนิด·สลับหีบ: เปิดความสามารถ → หีบ 2 ฟักตนุ 1 ตัว (หญ้าอยู่หีบ 7)", g.turtles.length === 1 && g.turtles[0].sp === "green" && g.chestSp[6] === "olive"); }
+  { const g = mk(); g.startActionPhase(); ok("ชนิด·ปิด: หีบ 2 ฟักตนุ 1 ตัว (ไม่มีความสามารถ)", g.turtles.length === 1 && g.turtles[0].sp === "green" && !g.traits); }
+  { const g = mkT("C"); g.light = 2; const a = TS(g,0,5,"hawk"); g.startActionPhase(); const pl = g.currentPlayer();
+    ok("ชนิด·กระ ค: ลงทะเลได้ 1 เหรียญ (ตัด 2 เหรียญ)", g.act(pl,{kind:"walk",turtle:a.id}).sea && pl.coins === 1); }
+  { const g = mkT("A"); g.light = 2; g.startActionPhase(); ok("ชนิด·ตนุ: หีบอื่นฟัก 1 ตัวตามเดิม", g.turtles.length === 1); }
+  { const g = mkT("A"); g.light = 2; const a = TS(g,0,5,"hawk"); g.startActionPhase(); const pl = g.currentPlayer();
+    ok("ชนิด·กระ: ลงทะเลได้ 2 เหรียญ", g.act(pl,{kind:"walk",turtle:a.id}).sea && pl.coins === 2); }
+  { const g = mkT("A"); g.light = 2; const a = TS(g,0,5,"leather"); g.startActionPhase(); const pl = g.currentPlayer(); const ap = g.apLeft;
+    ok("ชนิด·มะเฟือง ก: ช่อง 5 ลงทะเลฟรี", g.actionCost({kind:"walk",turtle:a.id}) === 0 && g.act(pl,{kind:"walk",turtle:a.id}).sea && g.apLeft === ap && pl.coins === 1); }
+  { const g = mkT("A"); const a = TS(g,0,4,"leather"); ok("ชนิด·มะเฟือง ก: ช่อง 4 เดินปกติ 1 แต้ม", g.actionCost({kind:"walk",turtle:a.id}) === 1); }
+  { const g = mkT("B"); const a = TS(g,0,2,"leather"); g.loseTurtle(a, "crab"); ok("ชนิด·มะเฟือง ข: เสีย 1 ตัว นับ 2", g.lost === 2); }
+  { const g = mkT("B"); const a = TS(g,0,2,"green"); g.loseTurtle(a, "crab"); ok("ชนิด·ตนุ ข: เสียนับ 1 ปกติ", g.lost === 1); }
+  { const g = mkT("C"); g.light = 2; const a = TS(g,0,1,"leather"); g.startActionPhase(); const pl = g.currentPlayer();
+    g.act(pl,{kind:"walk",turtle:a.id}); ok("ชนิด·มะเฟือง ค: นอกแสงเดิน 1 ครั้ง = 2 ช่อง", a.sq === 3 && g.walkDest(a) === 5); }
+  { const g = mkT("C"); g.light = 0; const a = TS(g,0,1,"leather"); ok("ชนิด·มะเฟือง ค: ในแสงเดิน 1 ช่อง", g.walkDest(a) === 2); }
+  { const g = mkT("C"); g.light = 2; const a = TS(g,0,4,"leather"); g.startActionPhase(); const pl = g.currentPlayer();
+    ok("ชนิด·มะเฟือง ค: ช่อง 4 ลงทะเลในครั้งเดียว", g.act(pl,{kind:"walk",turtle:a.id}).sea); }
+  { const g = mkT("C"); g.light = 2; const a = TS(g,0,1,"leather"); g.chests[0].onPath.push({ id:999, type:"trash", chest:0, sq:3 }); g.startActionPhase(); const pl = g.currentPlayer();
+    g.act(pl,{kind:"walk",turtle:a.id}); ok("ชนิด·มะเฟือง ค: ขยะช่องที่ 2 → หยุดก่อนขยะ", a.sq === 2); }
+  { const g = mkT("C"); g.light = 2; const a = TS(g,0,1,"hawk"), b = TS(g,0,2,"hawk");
+    ok("ชนิด·กระ ค: ก้าวแรกจากช่อง 1 ใช้ 2 แต้ม · ช่องอื่น 1", g.actionCost({kind:"walk",turtle:a.id}) === 2 && g.actionCost({kind:"walk",turtle:b.id}) === 1); }
+  { const g = mkT("C"); g.startActionPhase(); g.light = 0; const a = TS(g,0,1,"hawk"); a.hatched = 0; const pl = g.currentPlayer(); g.apLeft = 3;
+    g.act(pl,{kind:"walk",turtle:a.id}); ok("ชนิด·กระ ค: ก้าวแรกในแสง หัก 3 แต้ม · บันทึกเขียน 3 (E-15)", g.apLeft === 0 && g.logs.some(l => l.msg.includes("ตาพร่าแสง 3 แต้ม"))); }
+  const trashOn = (g, sp) => { g.light = 0; const t = TS(g,0,4,sp); const ch = g.chests[0]; const card = { id:995, type:"trash", chest:0 }; ch.deck = [card]; ch.onPath = []; g.resolveLight({}); return { t, ch, card }; };
+  { const g = mkT("A"); const { t, ch, card } = trashOn(g, "green");
+    ok("ชนิด·ตนุ: ขยะตกหน้าตนุ → ป่วย ถอยกลับช่อง 1", t.sq === 1 && g.turtles.includes(t));
+    ok("ชนิด·ตนุ: ขยะที่ตนุกินหายไป (ไม่ขวางทาง)", ch.onPath.length === 0 && ch.discard.includes(card) && card.sq === null); }
+  { const g = mkT("A"); const { t, ch } = trashOn(g, "hawk");
+    ok("ชนิด·กระ: ขยะตกหน้ากระ → วางขวางตามเดิม", t.sq === 4 && ch.onPath.length === 1 && ch.onPath[0].sq === 5); }
+  { const g = mk(); const { t, ch } = trashOn(g, "green");
+    ok("ชนิด·ปิด: ขยะตกหน้าตนุ → วางขวางตามเดิม", t.sq === 4 && ch.onPath.length === 1 && ch.onPath[0].sq === 5); }
+  for (const set of ["A","B","C"]) { let e = null; try { simulate(300, { traits:set }, ["random","random","random","random"], 4242); } catch (x) { e = x.message; } ok(`ชนิด·ชุด ${set}: จำลอง 300 เกมไม่มี error`, !e, e || ""); }
+  // PLAN §13.43 ผังบันได
+  DEFAULT_CFG.layout = LAY0;
+  { const seen = new Set(); let okAll = true; for (let sd = 1; sd <= 400; sd++) { const g = new Game({ layout:1, traits:"C" }, [{name:"A"},{name:"B"},{name:"C"}], sd); const t = g.chests.map(c => c.tier);
+      if (t[0] !== "rich" || t[3] !== "rich" || t[2] !== "mid" || t[6] !== "mid" || [1,4,5].some(i => t[i] !== "poor")) okAll = false;
+      if (g.chests.reduce((s,c)=>s+c.deck.length,0) !== 65 || new Set(g.chests.map(c=>c.no)).size !== 7) okAll = false;
+      if (g.chests.some((c, i) => g.chestSp[i] !== (g.traits ? TRAIT_CHEST_SPECIES : CHEST_SPECIES)[c.no - 1])) okAll = false;
+      if (g.chests.some(c => c.deck.some(x => !CHEST_LAYOUT[c.no - 1].types.includes(x.type)))) okAll = false;
+      seen.add(g.order.join("")); }
+    ok("ผังบันได: รวย A/D · กลาง C/G · จน B/E/F · กอง+ชนิดเต่าติดหีบ (400 seed)", okAll);
+    ok("ผังบันได: สุ่มครบ 24 แบบ", seen.size === 24, seen.size + " แบบ"); }
+  { const a = new Game({ layout:1 }, [{name:"A"},{name:"B"}], 77), b = new Game({ layout:1 }, [{name:"A"},{name:"B"}], 77), z = new Game({ layout:0 }, [{name:"A"},{name:"B"}], 77);
+    ok("ผังบันได: seed เดียวกัน = ผังเดียวกัน", a.order.join("") === b.order.join(""));
+    ok("ผังตายตัว: หีบ N ที่ตำแหน่ง N", z.order.join("") === "0123456" && z.chests.every((c,i) => c.no === i+1 && c.at === "ABCDEFG"[i])); }
+  { const g = playHeadless(new Game({ layout:1, traits:"C" }, ["expert","cautious","greedy","balanced"].map((p,k)=>({name:"B"+k,bot:true,persona:p})), 31)); ok("ผังบันได: บอทเล่นจนจบเกมได้", !!g.result); }
+  // ทดลอง S1 / S3 (PLAN §13.45) — ค่าเริ่มต้นปิด
+  { const g = new Game({ crowdCards:1 }, [{name:"A"},{name:"B"}], 1); g.light = 2; const tt = T(g,2,1); const ch = g.chests[2]; ch.onPath = []; ch.discard = []; ch.deck = [{ id:981, type:"trash", chest:2 }, { id:982, type:"trash", chest:2 }]; g.players.forEach(p => { p.pawn = 2; p.unsafe = 4; }); g.resolveLight({0:"stay",1:"stay"});
+    ok("S1: อยู่ 2 คน → เปิดการ์ดนับพังเพิ่ม 1 ใบ ซ้ำ → พัง เสียสมบัติยังไม่ปลอดภัย", g.stats.crowdBusts === 1 && g.players.every(p => p.unsafe === 0) && ch.onPath.length === 0 && g.turtles.includes(tt)); }
+  { const g = new Game({ crowdCards:1 }, [{name:"A"},{name:"B"}], 1); g.light = 2; const tt = T(g,2,1); const ch = g.chests[2]; ch.onPath = []; ch.discard = []; ch.deck = [{ id:983, type:"net", chest:2 }, { id:984, type:"trash", chest:2 }]; g.players.forEach(p => p.pawn = 2); g.resolveLight({0:"stay",1:"stay"});
+    ok("S1: การ์ดนับพังไม่ซ้ำ → ไม่ทำผล (ลูกเต่าไม่ติดอวน) · เข้ากองทิ้ง", !g.stats.crowdBusts && tt.net === null && ch.discard.some(c => c.id === 983) && ch.onPath.some(c => c.id === 984)); }
+  { const g = new Game({ crowdCards:1 }, [{name:"A"},{name:"B"}], 1); g.light = 2; T(g,2,1); const ch = g.chests[2]; ch.onPath = []; ch.discard = []; ch.deck = [{ id:985, type:"trash", chest:2 }, { id:986, type:"trash", chest:2 }]; g.players.forEach(p => p.pawn = 2); g.resolveLight({0:"stay",1:"leave"});
+    ok("S1: อยู่คนเดียว → ไม่เปิดเพิ่ม", ch.deck.length === 1 && !g.stats.crowdDrawn); }
+  { const g = new Game({ guardAP:2, guardTokens:0 }, [{name:"A"},{name:"B"}], 1); g.light = 2; g.round = 3; const nb = T(g,2,1); nb.hatched = 3; const pl = g.players[0]; pl.pawn = 2; g.apLeft = 3;
+    const r1 = g.act(pl, { kind:"guard" }); const r2 = g.act(g.players[1], { kind:"guard" });
+    ok("S3: เฝ้ารังเป็น action 2 แต้ม · รอบละครั้ง", r1.ok && g.apLeft === 1 && !r2.ok && pl.help === 0);
+    const ch = g.chests[2]; ch.onPath = []; ch.discard = []; ch.deck = [{ id:987, type:"crab", chest:2 }]; g.resolveLight({0:"stay"});
+    ok("S3: เฝ้าแล้ว ปูกินลูกเต่าแรกเกิดไม่ได้ · คนเฝ้ายังรับส่วนแบ่ง", g.lost === 0 && g.turtles.includes(nb) && pl.unsafe === ch.per); }
+  { const g = new Game({ guardAP:2, guardTokens:0 }, [{name:"A"},{name:"B"}], 1); g.light = 2; g.round = 3; const nb = T(g,2,1); nb.hatched = 3; const pl = g.players[0]; pl.pawn = 1; g.apLeft = 3;
+    ok("S3: หมากไม่อยู่ทางที่แสงส่อง → เฝ้าไม่ได้ · ปิดกฎ (0) → เฝ้าไม่ได้", !g.act(pl, { kind:"guard" }).ok && !new Game({}, [{name:"A"},{name:"B"}], 1).canAct(pl, { kind:"guard" }).ok); }
+  { let ok1 = true; for (const cfg of [{ traits:"C", crowdCards:1 }, { traits:"C", guardAP:2, guardTokens:0 }]) for (let sd = 1; sd <= 30; sd++) { try { playHeadless(new Game(cfg, ["expert","cautious","greedy","balanced"].map((p,k)=>({name:"B"+k,bot:true,persona:p})), sd)); } catch (e) { ok1 = false; } }
+    ok("S1 / S3: บอทเล่นจนจบ 30 seed ต่อชุด", ok1); }
+  // ทดลอง แสงแดง (PLAN §13.46) — ค่าเริ่มต้นปิด
+  { const g = new Game({ redLight:1 }, [{name:"A"},{name:"B"}], 1); g.lost = 3; const n0 = g.turtles.length; g.startActionPhase(); const s1 = g.stats.saved; g.endRound(); g.startActionPhase();
+    ok("แสงแดง 1: เหลืออีก 1 ตัวแพ้ → ส่งลูกเต่า 1 ตัวลงทะเล · ครั้งเดียวต่อเกม", s1 === 1 && g.stats.redSaved === 1 && g.stats.saved === 1 && g.turtles.length === n0 + 1); }
+  { const g = new Game({ redLight:2 }, [{name:"A"},{name:"B"}], 1); g.lost = 2; g.startActionPhase(); const lt = g.turtles.find(t => t.path === g.light); const c0 = g.actionCost({ kind:"walk", turtle:lt.id }); g.lost = 3; g.endRound(); g.startActionPhase(); const lt2 = g.turtles.find(t => t.path === g.light);
+    ok("แสงแดง 2: ปกติเดินในแสง 2 แต้ม · รอบแสงแดง 1 แต้ม", c0 === 2 && g.isRed() && g.actionCost({ kind:"walk", turtle:lt2.id }) === 1); }
+  { const g = new Game({ redLight:3 }, [{name:"A"},{name:"B"}], 1); g.lost = 3; g.startActionPhase(); const t = T(g, wrap(g.light + 3), 1); const [A, B] = g.players; g.apLeft = 3; g.act(A, { kind:"walk", turtle:t.id }); g.act(A, { kind:"walk", turtle:t.id }); const after1 = g.turtles.includes(t) && t.sq === 3; g.apLeft = 3; const r = g.act(B, { kind:"walk", turtle:t.id });
+    ok("แสงแดง 3: คนเดียวเดินซ้ำไม่ลงทะเล · คนที่ 2 ช่วยตัวเดียวกัน → ลงทะเลทันที · log ชื่อ A + B (E-26)", after1 && r.sea && !g.turtles.includes(t) && g.stats.redSaved === 1 && g.logs.some(l => l.msg.startsWith("🔴 A + B ส่งลูกเต่า"))); }
+  { const g = new Game({}, [{name:"A"},{name:"B"}], 1); g.lost = 3; g.startActionPhase(); ok("แสงแดง: ค่าเริ่มต้นปิด", !g.isRed() && !g.stats.redRound); }
+  { let ok1 = true; for (const m of [1, 2, 3]) for (let sd = 1; sd <= 30; sd++) { try { playHeadless(new Game({ traits:"C", redLight:m }, ["expert","cautious","greedy","balanced"].map((p,k)=>({name:"B"+k,bot:true,persona:p})), sd)); } catch (e) { ok1 = false; } }
+    ok("แสงแดง 1/2/3: บอทเล่นจนจบ 30 seed ต่อแบบ", ok1); }
+  { let g = null; for (let sd = 1; sd <= 60 && !g; sd++) { const x = new Game({ layout:1, traits:"C" }, [{name:"A"},{name:"B"},{name:"C"}], sd); if (x.chests[1].no !== 2) g = x; } // E-23
+    g.startActionPhase(); const m = g.logs.map(l => l.msg).find(x => x.startsWith("🥚→🐢")) || "";
+    ok("ผังบันได: log ฟักใช้เลขหีบ ไม่ใช่เลขตำแหน่ง (E-23)", m.includes("หีบ " + g.chests[1].no + " (ทาง B)"), m); }
+  return out;
+  } finally { DEFAULT_CFG.layout = LAY0; }
+}
+
+// =====================================================================
+// UI
+// =====================================================================
+let G = null, UI = { sel:null, busy:false, waitingHuman:false, hl:null };
+const $ = id => document.getElementById(id);
+const CX = 160, CY = 160;
+const ang = i => (-90 + i * 360 / 7) * Math.PI / 180;
+const PT = (r, a) => [CX + r * Math.cos(a), CY + r * Math.sin(a)];
+const sqR = (sq) => 44 + sq * 18;
+
+// ---------- หน้าตาโทนกลางคืน (PLAN §10.2) ----------
+const mixHex = (a, b, t) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const A = p(a), B = p(b); return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, "0")).join(""); };
+const dawnT = g => g.cfg.rounds > 1 ? Math.min(1, Math.max(0, (g.round - 1) / (g.cfg.rounds - 1))) : 1; // 0 = เที่ยงคืน · 1 = รุ่งสาง
+const segColor = (i, n) => { const t = n > 1 ? i / (n - 1) : 1; return t < .6 ? mixHex("#28407a", "#7a4f9a", t / .6) : mixHex("#7a4f9a", "#ffb35c", (t - .6) / .4); };
+const STARS = (() => { const r = mulberry32(7), a = []; for (let i = 0; i < 46; i++) a.push([r() * 320, r() * 320, .35 + r() * .8, (r() * 3).toFixed(2)]); return a; })(); // คงที่ ไม่ใช้ g.rnd
+
+function drawBoard() {
+  const g = G, L = g.cfg.pathLen, t = dawnT(g); let s = "";
+  const seaTop = mixHex("#081a33", "#3a4f7a", t), seaBot = mixHex("#0d2b4a", "#2d5b7a", t), sand = mixHex("#3a3426", "#6b5a3c", t);
+  s += `<defs>
+    <radialGradient id="gSea" cx="50%" cy="50%" r="70%"><stop offset="0%" stop-color="${seaBot}"/><stop offset="100%" stop-color="${seaTop}"/></radialGradient>
+    <radialGradient id="gSand" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="${mixHex(sand, "#8a7650", .35)}"/><stop offset="100%" stop-color="${sand}"/></radialGradient>
+    <radialGradient id="gBeam" cx="${CX}" cy="${CY}" r="175" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#fff6c2" stop-opacity=".95"/><stop offset="55%" stop-color="#ffe066" stop-opacity=".55"/><stop offset="100%" stop-color="#ffe066" stop-opacity="0"/></radialGradient>
+    <radialGradient id="gDawn" cx="50%" cy="0%" r="90%"><stop offset="0%" stop-color="#ffb35c" stop-opacity="${(t * .45).toFixed(2)}"/><stop offset="100%" stop-color="#ffb35c" stop-opacity="0"/></radialGradient>
+    <filter id="fBlur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="fGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>`;
+  s += `<rect x="0" y="0" width="320" height="320" fill="url(#gSea)" onclick="UI_bgClick()"/>`;
+  for (const [x, y, r, d] of STARS) if (Math.hypot(x - CX, y - CY) > sqR(L) + 16) s += `<circle class="star" style="animation-delay:${d}s" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(2)}" fill="#fff" opacity="${(.6 * (1 - t)).toFixed(2)}"/>`;
+  s += `<circle cx="${CX}" cy="${CY}" r="${sqR(L) + 13}" fill="none" stroke="#9fd3ff" stroke-opacity=".25" stroke-width="3" stroke-dasharray="2 5"/>`; // ฟองคลื่น
+  s += `<circle cx="${CX}" cy="${CY}" r="${sqR(L) + 11}" fill="url(#gSand)" onclick="UI_bgClick()"/>`;
+  // ลำแสง
+  const w = Math.PI / 7 * 0.85, [ax, ay] = PT(178, -Math.PI / 2 - w), [bx, by] = PT(178, -Math.PI / 2 + w);
+  const bdeg = UI.beamDeg !== undefined && UI.beamDeg !== null ? UI.beamDeg : g.light * 360 / NP;
+  s += `<g id="beamG" transform="rotate(${bdeg.toFixed(2)} ${CX} ${CY})"><path d="M ${CX} ${CY} L ${ax} ${ay} A 178 178 0 0 1 ${bx} ${by} Z" fill="url(#gBeam)" filter="url(#fBlur)"/></g>`;
+  const nxt = wrap(g.light + 1);
+  for (let i = 0; i < NP; i++) {
+    const a = ang(i), ch = g.chests[i], lit = i === g.light;
+    const [x1, y1] = PT(30, a), [x2, y2] = PT(sqR(L) + 8, a);
+    s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${lit ? "#fff0a8" : "#a8916a"}" stroke-opacity="${lit ? .9 : .5}" stroke-width="1" stroke-dasharray="${lit ? "" : "2 2"}"/>`;
+    for (let k = 1; k <= L; k++) { const [x, y] = PT(sqR(k), a); s += `<circle cx="${x}" cy="${y}" r="7.5" fill="${lit ? "#5a4d2e" : "#2a2519"}" fill-opacity=".85" stroke="${lit ? "#ffe9a8" : "#8a7752"}" stroke-width="${lit ? .8 : .5}"/>`; }
+    // ขยะบนช่อง
+    for (const c of ch.onPath) if (c.type === "trash" && c.sq !== null) { const [x, y] = PT(sqR(Math.min(c.sq, L + 0.9)), a); s += `<text x="${x}" y="${y + 3}" font-size="9" text-anchor="middle" style="cursor:pointer" onclick="UI_pathClick(${i})"><title>ขยะ — คลิกเพื่อเก็บ (หมากต้องอยู่ทางนี้)</title>🗑️</text>`; }
+    // หีบ
+    const [cx, cy] = PT(37, a);
+    s += `<g style="cursor:pointer" onclick="UI_pathClick(${i})" onmousemove="UI_tip(event,${i})" onmouseleave="UI_tip(null)">`;
+    s += `<rect class="${UI.hl && UI.hl.chest === i ? "pulse" : ""}" x="${cx - 10}" y="${cy - 10}" width="20" height="20" rx="4" fill="${UI.selPath === i ? "#5a4a1c" : "#1c2a40"}" stroke="${lit ? "#ffd75e" : "#c9a84a"}" stroke-width="${lit ? 2 : .9}" ${lit ? `filter="url(#fGlow)"` : ""}/>`;
+    s += `<text x="${cx}" y="${cy}" font-size="8.5" text-anchor="middle">${TIER[ch.tier].icon}</text><text x="${cx}" y="${cy + 8}" font-size="6.5" font-weight="bold" fill="#ffe9a8" text-anchor="middle">${ch.no}</text><text x="${cx - 7}" y="${cy - 4.5}" font-size="5.5" fill="#9fb3d1" text-anchor="middle">${ch.at}</text></g>`;
+    // อุปสรรคค้าง (ปลายทาง)
+    const icons = ch.onPath.map(c => OBST[c.type].icon).join("");
+    if (icons) { const [ox, oy] = PT(sqR(L) + 22, a); s += `<g style="cursor:pointer" onclick="UI_pathClick(${i})" onmousemove="UI_tip(event,${i})" onmouseleave="UI_tip(null)"><rect x="${ox - icons.length * 2.6 - 2}" y="${oy - 5}" width="${icons.length * 5.2 + 4}" height="10" rx="5" fill="#000" fill-opacity=".45"/><text x="${ox}" y="${oy + 3}" font-size="7.5" text-anchor="middle">${icons}</text></g>`; }
+    // ไข่ (วาดเป็นวงรี)
+    for (let e = 0; e < ch.eggs; e++) { const [ex, ey] = PT(37, a + 0.33 + e * 0.15); s += `<ellipse cx="${ex}" cy="${ey}" rx="2.6" ry="3.3" fill="#fbf4e2" stroke="#b9a67c" stroke-width=".5"/>`; }
+    // ⏭ แสงรอบหน้า
+    if (i === nxt && !g.over) { const [nx, ny] = PT(sqR(L) + 22, a + (icons ? .17 : 0)); s += `<text x="${nx}" y="${ny + 3}" font-size="7" fill="#ffe9a8" text-anchor="middle" opacity=".85">⏭</text>`; }
+    // หมาก
+    const pawns = g.players.filter(p => p.pawn === i);
+    pawns.forEach((p, k) => { const [px, py] = PT(56, a - 0.3 - k * 0.11); s += `<circle cx="${px}" cy="${py}" r="4.2" fill="${p.color}" stroke="#fff" stroke-width=".9"/>`; });
+  }
+  // ลูกเต่า
+  const groups = {};
+  for (const tt of g.turtles) { const k = tt.path + ":" + tt.sq; (groups[k] = groups[k] || []).push(tt); }
+  for (const k in groups) {
+    const ts = groups[k].sort((a, b) => a.stamp - b.stamp);
+    ts.forEach((tt, j) => {
+      const a = ang(tt.path) + (j - (ts.length - 1) / 2) * 0.09; const [x, y] = PT(sqR(tt.sq), a);
+      const sel = UI.sel === tt.id || (UI.botHL && UI.botHL === tt.id); // ตาบอท: เน้นตัวที่บอทเพิ่งพา
+      const spk = SPECIES[tt.sp] ? tt.sp : "green", w = sel ? 15 : 14;
+      s += `<g style="cursor:pointer" onclick="UI_turtleClick(${tt.id})"><title>${SPECIES[spk].th}${tt.net ? " (ติดอวน)" : ""}</title><circle class="${UI.hl && UI.hl.turtle === tt.id ? "pulse" : ""}" cx="${x}" cy="${y}" r="${sel ? 8.2 : 7}" fill="${sel ? "#fff3b8" : "#efe6cf"}" stroke="${sel ? "#ffd75e" : "#6b5a3c"}" stroke-width="${sel ? 1.8 : .5}" ${sel ? `filter="url(#fGlow)"` : ""}/>`;
+      s += `<svg x="${x - w / 2}" y="${y - w / 2}" width="${w}" height="${w}" viewBox="0 0 100 100">${turtleSVG(spk).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "")}</svg>`;
+      s += `${tt.net ? `<text x="${x + 5}" y="${y - 3}" font-size="6">🎣</text>` : ""}</g>`;
+    });
+  }
+  // วงปลายทางที่ไปได้ (คลิกเพื่อทำ · ชี้เห็นเงา · PLAN §10.4)
+  const selT = UI.waitingHuman && !g.over && UI.sel && g.turtles.find(x => x.id === UI.sel);
+  if (selT) {
+    const pl = g.currentPlayer(), [fx, fy] = PT(sqR(selT.sq), ang(selT.path)), lit = g.isLit(selT.path), spk = SPECIES[selT.sp] ? selT.sp : "green";
+    for (const m of moveOptions(g, pl, selT)) {
+      const sea = m.sq > L, [tx, ty] = PT(sea ? sqR(L) + 20 : sqR(m.sq), ang(m.path));
+      const deg = Math.atan2(ty - fy, tx - fx) * 180 / Math.PI;
+      s += `<g class="mv ${m.ok ? "" : "off"}" ${m.ok ? `onclick='UI_do(${JSON.stringify(m.a)})'` : ""}><title>${m.label} · ${m.cost} แต้ม${lit ? " (ตาพร่าแสง)" : ""}${m.ok ? "" : " — " + m.msg}</title>`;
+      s += `<line class="gh" x1="${fx}" y1="${fy}" x2="${tx}" y2="${ty}" stroke="#ffd75e" stroke-width="1.4" stroke-dasharray="3 2"/>`;
+      s += `<circle class="ring" cx="${tx}" cy="${ty}" r="8.6"/>`;
+      s += sea ? `<text class="gh" x="${tx}" y="${ty + 3.5}" font-size="10" text-anchor="middle">🌊</text>` : `<g class="gh"><circle cx="${tx}" cy="${ty}" r="7.6" fill="#fff3b8"/><svg x="${tx - 7.5}" y="${ty - 7.5}" width="15" height="15" viewBox="0 0 100 100">${turtleSVG(spk).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "")}</svg></g>`;
+      s += `<text class="arw" x="${tx}" y="${ty + 3}" font-size="8" text-anchor="middle" fill="#ffe9a8" transform="rotate(${deg.toFixed(1)} ${tx} ${ty})">➤</text>`;
+      s += `<circle class="badge ${lit ? "lit" : ""}" cx="${tx + 7}" cy="${ty - 7}" r="4.4"/><text x="${tx + 7}" y="${ty - 5.2}" font-size="5.5" font-weight="bold" fill="#2a1c00" text-anchor="middle" pointer-events="none">${m.cost}</text></g>`;
+    }
+  }
+  // เงาปลายทาง (ชี้ปุ่มลอย · PLAN §10.4)
+  const gh = UI.ghost;
+  if (gh && gh.pawn !== undefined) {
+    const cp = g.currentPlayer(), [px, py] = PT(64, ang(gh.pawn) - 0.3);
+    s += `<circle cx="${px}" cy="${py}" r="5" fill="${cp ? cp.color : "#fff"}" fill-opacity=".55" stroke="#fff" stroke-width="1" stroke-dasharray="2 1.5" pointer-events="none"/>`;
+  } else if (gh && gh.id !== undefined) {
+    const tt = g.turtles.find(x => x.id === gh.id);
+    if (tt) {
+      const [fx, fy] = PT(sqR(tt.sq), ang(tt.path)), sea = gh.sq > L, [tx, ty] = PT(sea ? sqR(L) + 20 : sqR(gh.sq), ang(gh.path));
+      s += `<line x1="${fx}" y1="${fy}" x2="${tx}" y2="${ty}" stroke="#ffd75e" stroke-width="1.4" stroke-dasharray="3 2" pointer-events="none"/>`;
+      if (sea) s += `<circle cx="${tx}" cy="${ty}" r="8" fill="#4fb3c9" fill-opacity=".35" stroke="#9fd3ff" stroke-dasharray="2 1.5" pointer-events="none"/><text x="${tx}" y="${ty + 3.5}" font-size="10" text-anchor="middle" pointer-events="none">🌊</text>`;
+      else { const spk = SPECIES[tt.sp] ? tt.sp : "green"; s += `<g opacity=".6" pointer-events="none"><circle cx="${tx}" cy="${ty}" r="7.5" fill="#fff3b8" stroke="#ffd75e" stroke-width="1" stroke-dasharray="2 1.5"/><svg x="${tx - 7}" y="${ty - 7}" width="14" height="14" viewBox="0 0 100 100">${turtleSVG(spk).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "")}</svg></g>`; }
+    }
+  }
+  // ประภาคาร + หมากที่ฐาน
+  s += `<circle cx="${CX}" cy="${CY}" r="19" fill="#13213a" stroke="#ffd75e" stroke-width="1.2" filter="url(#fGlow)"/><text x="${CX}" y="${CY + 5.5}" font-size="16" text-anchor="middle">🗼</text>`;
+  g.players.filter(p => p.pawn === null).forEach((p, k) => { const [px, py] = PT(14, k * Math.PI / 2 + Math.PI / 4); s += `<circle cx="${px}" cy="${py}" r="3.8" fill="${p.color}" stroke="#fff" stroke-width=".8"/>`; });
+  s += `<rect x="0" y="0" width="320" height="320" fill="url(#gDawn)" pointer-events="none"/>`;
+  s += `<text x="8" y="14" font-size="8" fill="#9fd3ff" opacity=".8">🌊 ทะเล</text>`;
+  $("board").innerHTML = s;
+}
+
+// การ์ดข้อมูลหีบ (แทนตารางเส้นทาง · PLAN §10.2)
+window.UI_tip = (ev, i) => {
+  const box = $("chestTip");
+  if (!ev || !G) { box.classList.add("hidden"); return; }
+  const g = G, ch = g.chests[i], n = g.turtlesOn(i).length, k = wrap(i - g.light);
+  const risk = n ? Math.round((1 - g.safeProb(i, n)) * 100) : null;
+  const when = k === 0 ? "✨ <b>รอบนี้</b>" : `อีก ${k} รอบ${g.round + k > g.cfg.rounds ? " (หลังรุ่งสาง)" : ""}`;
+  const sp = SPECIES[g.chestSp[i]];
+  const pawns = g.players.filter(p => p.pawn === i).map(p => `<span class="dot" style="background:${p.color}"></span>${p.name}`).join(" ") || "–";
+  const row = (a, b) => `<div class="r"><span>${a}</span><span>${b}</span></div>`;
+  box.innerHTML = `<h3>${TIER[ch.tier].icon} หีบ ${ch.no} · ${ch.name} <small class="muted">· ตำแหน่ง ${ch.at}</small></h3>` +
+    row("ระดับ", `${TIER[ch.tier].th} · สมบัติ ${ch.per}/ลูกเต่า`) +
+    row("แสงมาถึง", when) +
+    row("ไข่เหลือ", `${"🥚".repeat(ch.eggs) || "หมดแล้ว"} ${sp ? "(" + sp.th + ")" : ""}`) +
+    (g.traits && g.traits[g.chestSp[i]] ? row("ความสามารถ", g.traits[g.chestSp[i]].map(k => TRAIT_TXT[k]).join("<br>")) : "") +
+    row("ลูกเต่าบนทาง", n + (risk !== null ? ` · โอกาสพังถ้าแสงเจอ <b>${risk}%</b>` : "")) +
+    row("กองอุปสรรค", `${ch.types.map(t => OBST[t].icon).join("")} · เหลือ ${ch.deck.length} ใบ`) +
+    row("อุปสรรคค้าง", ch.onPath.map(c => OBST[c.type].icon).join(" ") || "–") +
+    row("สมบัติเศษค้าง", ch.remainder || "–") +
+    row("หมากที่ยืนอยู่", pawns);
+  box.classList.remove("hidden");
+  const W = 270, H = box.offsetHeight;
+  box.style.left = Math.min(ev.clientX + 16, innerWidth - W - 8) + "px";
+  box.style.top = Math.min(ev.clientY + 16, innerHeight - H - 8) + "px";
+};
+
+const LOG_KEY = /💥|💀|🌊|💰|ฟัก|🦀|🐦|🗑️|🎣|💡|🌅|ถอย|พัง/;
+function renderPanels() {
+  const g = G, R = g.cfg.rounds;
+  $("hdRound").textContent = g.over ? "จบเกม" : `รอบ ${g.round} / ${R}`;
+  $("dawnTrack").innerHTML = Array.from({ length: R }, (_, i) => `<span class="seg ${i + 1 < g.round || g.over ? "past" : i + 1 === g.round ? "now" : ""}" style="--seg:${segColor(i, R)}"></span>`).join("");
+  $("hdLost").innerHTML = Array.from({ length: g.cfg.loseAt }, (_, i) => `<span class="${i < g.lost ? "full" : ""}">${i < g.lost ? "🐢" : ""}</span>`).join("") + (g.lost > g.cfg.loseAt ? ` +${g.lost - g.cfg.loseAt}` : "");
+  $("hdSaved").textContent = g.stats.saved;
+  $("hdLight").innerHTML = `✨ แสง: ทาง <b>${PL(g.light)}</b> ${TIER[g.chests[g.light].tier].icon}`;
+  const cur = g.over ? null : g.currentPlayer();
+  $("players").innerHTML = g.players.map(p => `<div class="pl ${cur && cur.id === p.id ? "active" : ""}" data-pid="${p.id}">
+    <div class="row"><b><span class="dot" style="background:${p.color}"></span>${p.name} <span class="muted">${p.bot ? PERSONAS[p.persona].icon + " " + PERSONAS[p.persona].th : "👤"}</span></b>
+    <span class="muted">${p.pawn === null ? "🗼 ฐาน" : "🚶 ทาง " + (p.pawn + 1) + (p.pawn === g.light ? " ✨" : "")}</span></div>
+    <div class="nums"><span title="สมบัติยังไม่ปลอดภัย (หายหมดถ้าคุณอยู่/เฝ้ารังบนทางที่พัง)">⚠️ <b>${p.unsafe}</b></span><span title="สมบัติปลอดภัย">🔒 <b>${p.safe}</b></span>${g.cfg.winRule === 2 ? `<span title="รางช่วยเต่า (แต้มที่ใช้เดิน/ย้าย/ปลดอวนลูกเต่า)">🤝 <b>${p.help}</b></span>` : `<span title="เหรียญเต่า (พาลงทะเล)">🐢 <b>${p.coins}</b></span>`}${g.cfg.guardTokens ? `<span title="ป้ายเฝ้ารังที่เหลือ">🛡️ <b>${p.guards}</b></span>` : ""}</div></div>`).join("");
+  const key = g.logs.filter(l => l.cls === "bust" || LOG_KEY.test(l.msg)).slice(-4).reverse();
+  $("recent").innerHTML = key.length ? key.map(l => `<div class="${l.cls || ""}"><span class="muted">ร.${l.r}</span> ${l.msg}</div>`).join("") : `<span class="muted">ยังไม่มีเหตุการณ์</span>`;
+  $("log").innerHTML = g.logs.slice().reverse().map(l => `<div class="${l.cls || ""}">${l.msg}</div>`).join("");
+}
+
+// ทางเลือกการเคลื่อนลูกเต่า (ใช้ทั้งวงบนกระดานและแผงตาเล่น)
+function moveOptions(g, pl, t) {
+  const L = g.cfg.pathLen;
+  return [
+    { a:{ kind:"walk", turtle:t.id }, label: g.walkDest(t) > L ? "🌊 ลงทะเล" : `⬆ เดิน ${g.walkDest(t) - t.sq} ช่อง`, path:t.path, sq:Math.min(g.walkDest(t), L + 1) },
+    { a:{ kind:"cross", turtle:t.id, dir:1 }, label:`↻ ไปทาง ${PL(wrap(t.path + 1))}`, path:wrap(t.path + 1), sq:t.sq },
+    { a:{ kind:"cross", turtle:t.id, dir:-1 }, label:`↺ ไปทาง ${PL(wrap(t.path - 1))}`, path:wrap(t.path - 1), sq:t.sq }
+  ].map(m => { const c = g.canAct(pl, m.a); return Object.assign(m, { ok:c.ok, msg:c.msg === "แต้มไม่พอ" ? `แต้มไม่พอ (เหลือ ${g.apLeft})` : c.msg, cost:g.actionCost(m.a) }); });
+}
+function renderActions() {
+  const g = G, body = $("actBody");
+  renderFloat();
+  if (g.over) { body.innerHTML = `<b>เกมจบแล้ว</b> <button onclick="showSummary()">ดูสรุป</button>`; return; }
+  const pl = g.currentPlayer();
+  if (!pl) { body.innerHTML = `<span class="muted">กำลังเริ่มรอบ…</span>`; return; }
+  if (pl.bot || !UI.waitingHuman) {
+    if (!pl.bot) { body.innerHTML = `<span class="muted">รอ…</span>`; return; }
+    const lines = (UI.botLines || []).map(l => `<div>${l}</div>`).join("") || `<div class="muted">🤖 กำลังคิด…</div>`;
+    const hasHuman = g.players.some(p => !p.bot);
+    body.innerHTML = `<div class="turnhead"><span class="dot" style="background:${pl.color}"></span><b>${pl.name}</b> <span class="muted">${PERSONAS[pl.persona].icon} ${PERSONAS[pl.persona].th}</span><span class="ap">${Array.from({ length: g.cfg.ap }, (_, i) => `<i class="${i < g.apLeft ? "" : "used"}"></i>`).join("")}</span></div><div class="botlog">${lines}</div>` + (Tut.on && g.round === 1 ? "" : `<div class="btns"><button onclick="UI_fast()" ${UI.fastTurn ? "disabled" : ""}>⏩ เร่งตานี้</button>${hasHuman ? `<button onclick="UI_skipMe()" ${UI.skipToMe ? "disabled" : ""}>⏭ ข้ามถึงตาฉัน</button>` : ""}</div>`);
+    return;
+  }
+  const dots = Array.from({ length: g.cfg.ap }, (_, i) => `<i class="${i < g.apLeft ? "" : "used"}"></i>`).join("");
+  let h = `<div class="turnhead"><span class="dot" style="background:${pl.color}"></span><b>ตาของคุณ</b><span class="ap" title="แต้มเหลือ ${g.apLeft}/${g.cfg.ap}">${dots}</span><span class="muted">${g.apLeft}/${g.cfg.ap}</span></div>`;
+  const t = UI.sel && g.turtles.find(x => x.id === UI.sel);
+  if (t) h += `<div class="muted" style="margin-top:6px">เลือก: ${SPECIES[t.sp] ? SPECIES[t.sp].th : "ลูกเต่า"} · ทาง ${PL(t.path)} ช่อง ${t.sq}${t.net ? " · ติดอวน 🎣" : ""}${g.isLit(t.path) ? " · ✨ ในแสง (ตาพร่า)" : ""}<br>👉 คลิก <b>วงสีทอง</b> บนกระดานเพื่อพาไป · <span class="kbd">Esc</span> ยกเลิก</div><div class="mvlist">${moveOptions(g, pl, t).map(m => `<div class="${m.ok ? "" : "off"}">${m.label} <span class="cost ${g.isLit(t.path) ? "lit" : ""}">${m.cost}</span>${m.ok ? "" : ` <small>${m.msg}</small>`}</div>`).join("")}</div>`;
+  else if (UI.selPath !== undefined && UI.selPath !== null) h += `<div class="muted" style="margin-top:6px">เลือก: หีบ ${g.chests[UI.selPath].no} ทาง ${PL(UI.selPath)} (${TIER[g.chests[UI.selPath].tier].icon} ${g.chests[UI.selPath].name})<br>👉 กดปุ่มที่ลอยข้างหีบ · <span class="kbd">Esc</span> ยกเลิก</div>`;
+  else h += `<div class="muted" style="margin-top:6px">👉 คลิก <b>ลูกเต่า</b> เพื่อพาเดิน/ย้ายทาง · คลิก <b>หีบ</b> เพื่อย้ายหมาก/เก็บขยะ/ปลดอวน</div>`;
+  h += `<div class="btns"><button class="primary ${g.apLeft === 0 ? "glow" : ""}" onclick="UI_endTurn()">จบตา ▶ <span class="kbd">Space</span></button></div>`;
+  body.innerHTML = h;
+}
+
+// ---------- ปุ่มลอยบนกระดาน (PLAN §10.4) ----------
+function floatPos(sx, sy) { const svg = $("board"), m = svg.getScreenCTM(), wr = svg.parentElement.getBoundingClientRect(); return [m.a * sx + m.e - wr.left, m.d * sy + m.f - wr.top, m.a]; }
+function renderFloat() {
+  const box = $("floatAct"), g = G;
+  const modal = ["decide", "summary", "setup"].some(id => !$(id).classList.contains("hidden"));
+  if (!g || g.over || !UI.waitingHuman || modal) { box.classList.add("hidden"); return; }
+  const pl = g.currentPlayer(), L = g.cfg.pathLen;
+  const t = UI.sel && g.turtles.find(x => x.id === UI.sel);
+  const sp = UI.selPath !== undefined && UI.selPath !== null ? UI.selPath : null;
+  if (!t && sp === null) { box.classList.add("hidden"); return; }
+  const btn = (a, label, ghost, lit) => {
+    const c = g.canAct(pl, a), cost = g.actionCost(a);
+    return `<button class="fa" ${c.ok ? "" : "disabled"} onclick='UI_do(${JSON.stringify(a)})' onmouseenter='UI_ghost(${JSON.stringify(ghost)})' onmouseleave='UI_ghost(null)'><span>${label}</span><span class="cost ${lit ? "lit" : ""}" title="${lit ? "ตาพร่าแสง" : "แต้ม"}">${cost}</span>${c.ok ? "" : `<small>${c.msg === "แต้มไม่พอ" ? `แต้มไม่พอ (เหลือ ${g.apLeft})` : c.msg}</small>`}</button>`;
+  };
+  let ax, ay, title, items = "";
+  if (t) {
+    if (!t.net) { box.classList.add("hidden"); return; } // ลูกเต่าปกติ: ใช้วงปลายทางบนกระดานแทน
+    [ax, ay] = PT(sqR(t.sq), ang(t.path));
+    title = `${SPECIES[t.sp] ? SPECIES[t.sp].th : "ลูกเต่า"} · ทาง ${PL(t.path)} ช่อง ${t.sq}`;
+    items += `<div class="muted" style="max-width:200px">ติดอวน: เดิน/ย้ายทางไม่ได้จนกว่าจะปลด</div>` + btn({ kind:"net", card:t.net }, "🎣 ปลดอวน", null, false);
+  } else {
+    const ch = g.chests[sp];
+    [ax, ay] = PT(37, ang(sp));
+    title = `${TIER[ch.tier].icon} หีบ ${ch.no} · ${ch.name} · ทาง ${ch.at}`;
+    items += btn({ kind:"pawn", path:sp }, "🚶 ย้ายหมากมาทางนี้", { pawn:sp }, false);
+    for (const card of ch.onPath) if (card.type === "trash" || card.type === "net")
+      items += btn({ kind:card.type, card:card.id }, card.type === "trash" ? `🗑️ เก็บขยะ${card.sq ? (card.sq > L ? " (ทางลงทะเล)" : " ช่อง " + card.sq) : ""}` : "🎣 ปลดอวน", null, false);
+  }
+  box.innerHTML = `<div class="fh"><span>${title}</span><button onclick="UI_clearSel()" title="ยกเลิก (Esc)">✕</button></div>${items}`;
+  box.classList.remove("hidden");
+  const [x, y, k] = floatPos(ax, ay), W = box.offsetWidth, H = box.offsetHeight, wrapEl = box.parentElement;
+  // วางข้างเส้นทาง (ตั้งฉาก) ไม่บังทางของตัวเอง · เลือกฝั่งที่ชี้ออกด้านข้างจอ
+  const pa = ang(t ? t.path : sp), c0 = Math.cos(pa), perp = pa + (Math.abs(c0) < .25 ? Math.PI / 2 : (Math.cos(pa + Math.PI / 2) * c0 >= 0 ? Math.PI / 2 : -Math.PI / 2));
+  const [qx, qy] = floatPos(ax + 14 * Math.cos(perp), ay + 14 * Math.sin(perp));
+  let left = Math.cos(perp) >= 0 ? qx : qx - W;
+  left = Math.max(4, Math.min(left, wrapEl.clientWidth - W - 4));
+  const top = Math.max(4, Math.min(Math.sin(perp) >= 0 ? qy - 12 : qy - H + 12, wrapEl.clientHeight - H - 4));
+  box.style.left = left + "px"; box.style.top = top + "px";
+}
+window.UI_ghost = gh => { if (!G) return; UI.ghost = gh; drawBoard(); };
+window.UI_bgClick = () => { if (UI.waitingHuman && (UI.sel || UI.selPath !== null && UI.selPath !== undefined)) UI_clearSel(); };
+window.UI_clearSel = () => { if (!G) return; UI.sel = null; UI.selPath = null; UI.ghost = null; renderAll(); };
+addEventListener("resize", () => { if (G) renderFloat(); });
+function renderAll() { drawBoard(); renderPanels(); renderActions(); }
+
+window.UI_turtleClick = id => { if (!UI.waitingHuman) return; UI.sel = (UI.sel === id ? null : id); UI.selPath = null; UI.ghost = null; renderAll(); Tut.ev("select"); };
+window.UI_pathClick = p => { if (!UI.waitingHuman) return; UI.selPath = (UI.selPath === p ? null : p); UI.sel = null; UI.ghost = null; renderAll(); Tut.ev("path"); };
+window.UI_do = a => {
+  const g = G, pl = g.currentPlayer(); const r = g.act(pl, a);
+  if (!r.ok) { alert(r.msg); return; }
+  UI.ghost = null;
+  if (r.sea || !g.turtles.find(t => t.id === UI.sel)) UI.sel = null;
+  Tut.ev("act", a);
+  renderAll();
+};
+let humanTurnResolve = null;
+window.UI_endTurn = () => { if (humanTurnResolve) { const f = humanTurnResolve; humanTurnResolve = null; UI.waitingHuman = false; UI.sel = null; UI.selPath = null; Tut.ev("endTurn"); f(); } };
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const delay = () => (UI.fastTurn || UI.skipToMe) ? 0 : +$("speed").value;
+window.UI_fast = () => { UI.fastTurn = true; renderActions(); };
+window.UI_skipMe = () => { UI.skipToMe = true; UI.fastTurn = true; renderActions(); };
+
+async function humanDecide(pl) {
+  UI.skipToMe = false; UI.fastTurn = false; renderActions();
+  const g = G, n = g.turtlesOn(g.light).length, ch = g.chests[g.light];
+  const risk = Math.round((1 - g.safeProb(g.light, n)) * 100);
+  const others = g.deciders().filter(x => x.id !== pl.id).length;
+  const total = ch.per * n + ch.remainder, rc = risk >= 50 ? "var(--danger)" : risk >= 25 ? "var(--gold)" : "var(--ok)";
+  $("decideBody").innerHTML = `<h2>✨ แสงส่องทาง ${PL(g.light)} — อยู่หรือถอย${pl.guards > 0 ? " หรือเฝ้ารัง" : ""}?</h2>
+    <div class="muted">${TIER[ch.tier].icon} ${ch.name} · ลูกเต่าบนทาง <b>${n}</b> ตัว · ทุกคนบนทางนี้เลือกพร้อมกัน (คนอื่นอีก ${others} คน)</div>
+    <div class="decide-top">
+      <div><div class="muted">สมบัติที่จะเปิด</div><div class="big">💰 ${total}</div><div class="muted">${ch.per} × ${n}${ch.remainder ? " + ค้าง " + ch.remainder : ""} · หารเท่ากันให้คนที่อยู่ · ${g.cfg.remMode === 2 ? "หารไม่ลงค้างที่หีบ (คนถอยไม่ได้)" : g.cfg.remMode === 1 ? "เศษแจกคนที่อยู่ทีละ 1 ตามลำดับเล่น (คนถอยไม่ได้)" : "เศษให้คนที่ถอย"}</div></div>
+      <div><div class="muted">โอกาสพังโดยประมาณ</div><div class="big" style="color:${rc}">${risk}%</div><div class="meter"><i style="width:${Math.max(2, risk)}%"></i></div><div class="muted">จะเปิด ${n} ใบจากกอง ${ch.types.map(t => OBST[t].icon).join("")} · ค้างบนทาง: ${ch.onPath.map(c => OBST[c.type].icon).join(" ") || "ไม่มี"}</div></div>
+    </div>
+    <div class="muted">ของคุณตอนนี้: ⚠️ ยังไม่ปลอดภัย <b>${pl.unsafe}</b> · 🔒 ปลอดภัย <b>${pl.safe}</b></div>
+    <div class="choice"><button class="primary" id="dStay">🧍 อยู่<small>ได้แบ่งสมบัติ · ถ้าพัง เสีย ⚠️ ทั้งหมด</small></button><button id="dLeave">🏃 ถอย<small>⚠️ ${pl.unsafe} → 🔒 ปลอดภัย · หมากกลับฐาน</small></button>${pl.guards > 0 ? `<button id="dGuard">🛡️ เฝ้ารัง<small>ใช้ป้าย (เหลือ ${pl.guards}) · อยู่เสี่ยงพังแต่ไม่รับส่วนแบ่ง · ปู/นกกินลูกเต่าที่เพิ่งฟักรอบนี้ไม่ได้${g.turtlesOn(g.light).some(t => t.hatched === g.round) ? "" : " · ⚠️ ทางนี้ไม่มีลูกเต่าแรกเกิด"}</small></button>` : ""}</div>`;
+  $("decide").classList.remove("hidden"); renderFloat();
+  Tut.ev("decide");
+  return new Promise(res => { $("dStay").onclick = () => { $("decide").classList.add("hidden"); res("stay"); }; $("dLeave").onclick = () => { $("decide").classList.add("hidden"); res("leave"); }; if ($("dGuard")) $("dGuard").onclick = () => { $("decide").classList.add("hidden"); res("guard"); }; });
+}
+
+let runToken = 0;
+async function runGame() {
+  const my = ++runToken, g = G;
+  seenSp.clear(); UI.skipToMe = false; UI.fastTurn = false; UI.beamDeg = null;
+  renderAll();
+  while (!g.over) {
+    let mark = g.events.length;
+    g.startActionPhase(); renderAll(); Tut.ev("roundStart");
+    await playEvents(mark, my); if (my !== runToken) return;
+    for (;;) {
+      if (my !== runToken) return;
+      const pl = g.currentPlayer();
+      if (pl.bot && Tut.on && g.round === 1) { Tut.ev("botTurn", pl); renderAll(); await sleep(Math.max(1200, delay() * 2)); if (my !== runToken) return; } // รอบสอน: บอทรอดูก่อน
+      else if (pl.bot) {
+        UI.botLines = []; UI.fastTurn = false; UI.botHL = null;
+        renderAll(); await sleep(delay());
+        let k = 0;
+        while (g.apLeft > 0 && k++ < 20) {
+          const a = Bot.chooseAction(g, pl); if (!a) break;
+          const lm = g.logs.length, em = g.events.length, ap0 = g.apLeft;
+          const r = g.act(pl, a); if (!r.ok) break;
+          UI.botLines.push(...g.logs.slice(lm).map(l => `${l.msg} <span class="muted">· −${ap0 - g.apLeft} แต้ม</span>`));
+          UI.botHL = r.sea ? null : (a.turtle || null);
+          renderAll(); splashSea(em);
+          await sleep(delay() * (FX.on() ? 1.3 : 0.6)); if (my !== runToken) return;
+        }
+        UI.botHL = null;
+      } else {
+        UI.skipToMe = false; UI.fastTurn = false; UI.waitingHuman = true; renderAll();
+        await new Promise(res => { humanTurnResolve = res; });
+      }
+      if (g.over) break;
+      if (g.endTurn()) break;
+    }
+    if (g.over) break;
+    const dec = {};
+    for (const d of g.deciders()) dec[d.id] = d.bot ? Bot.decide(g, d) : await humanDecide(d);
+    const tutMark = g.logs.length; mark = g.events.length;
+    g.resolveLight(dec); renderAll();
+    await playEvents(mark, my); if (my !== runToken) return;
+    await sleep(delay());
+    if (Tut.on) { await Tut.afterResolve(tutMark); if (my !== runToken) return; }
+    if (g.checkMidLoss()) break;
+    mark = g.events.length; const from = g.light;
+    g.endRound(); if (FX.on()) UI.beamDeg = from * 360 / NP; renderAll();
+    await playEvents(mark, my); if (my !== runToken) return;
+    UI.beamDeg = null; renderAll(); await sleep(delay() * 0.5);
+    if (Tut.on) { await Tut.afterRound(); if (my !== runToken) return; }
+  }
+  if (my === runToken) endGameUI();
+}
+function endGameUI() { renderAll(); showSummary(); }
+function showSummary() {
+  const g = G, r = g.result; if (!r) return;
+  // ลำดับ: รอด → คนหมดสิทธิ์ (เหรียญเต่าน้อยสุด) ไปท้าย แล้วเรียงสมบัติ · แพ้ → เรียงเหรียญเต่า (ตามกติกาเดียวกับ finish)
+  const coins = g.players.map(p => p.coins), minC = Math.min(...coins), maxC = Math.max(...coins);
+  const out = p => g.cfg.winRule === 0 && !r.lose && minC !== maxC && p.coins === minC;
+  const SC = p => p.safe + p.unsafe + (g.cfg.winRule === 2 ? Math.floor(p.help / g.cfg.helpDiv) : g.cfg.coinWeight * p.coins);
+  const SUB = p => g.cfg.winRule === 2 ? p.help : p.coins;
+  const T = p => p.safe + p.unsafe;
+  const order = g.players.slice().sort((a, b) => (r.winners.includes(b) - r.winners.includes(a)) || (out(a) - out(b)) || (g.cfg.winRule >= 1 ? (SC(b) - SC(a)) || (SUB(b) - SUB(a)) : 0) || (r.lose ? (b.coins - a.coins) || (T(b) - T(a)) : (T(b) - T(a)) || (b.coins - a.coins)));
+  const medal = r.winners.length ? ["🏆", "🥈", "🥉", "4"] : ["💀", "💀", "💀", "💀"]; // §13.33: แพ้ทั้งโต๊ะไม่มีใครชนะ → ไม่มีเหรียญรางวัล
+  const pods = order.map((p, i) => `<div class="pod p${i + 1} ${out(p) ? "out" : ""}"><div class="rank">${r.winners.includes(p) ? "🏆" : out(p) ? "🚫" : medal[i]}</div><div class="nm"><span class="dot" style="background:${p.color}"></span>${p.name}</div><div>💰 ${T(p)}</div><div>${g.cfg.winRule === 2 ? "🤝 " + p.help : "🐢 " + p.coins}</div>${g.cfg.winRule >= 1 ? `<div>⭐ ${SC(p)}</div>` : ""}${out(p) ? `<div class="muted">หมดสิทธิ์</div>` : ""}</div>`).join("");
+  const sp = Object.keys(SPECIES).filter(k => g.stats.savedSp[k]).map(k => `<span>${turtleSVG(k, { size:"20px" })} ${SPECIES[k].th} × ${g.stats.savedSp[k]}</span>`).join("") || `<span class="muted">ไม่มีลูกเต่าลงทะเล</span>`;
+  const rows = g.players.map(p => `<tr><td><span class="dot" style="background:${p.color}"></span>${p.name} ${p.bot ? PERSONAS[p.persona].icon : "👤"}</td><td>${g.cfg.winRule === 2 ? p.help : p.coins}</td><td>${p.safe}</td><td>${p.unsafe}</td><td>${T(p)}</td><td>${p.busted}</td></tr>`).join("");
+  $("summaryBody").innerHTML = `<div class="endhead ${r.lose ? "lose" : "win"}"><h2>${r.lose ? "💀 แพ้ทั้งโต๊ะ" : "🌅 รุ่งสางแล้ว — ทั้งโต๊ะรอด!"}</h2>
+      <div style="margin-top:4px">ผู้ชนะ: <b>${r.winners.length ? r.winners.map(w => w.name).join(", ") : "ไม่มี"}</b></div><div class="muted">${r.note}</div></div>
+    <div class="podium">${pods}</div>
+    <div class="muted" style="text-align:center">ลูกเต่าที่ได้กลับบ้านในทะเล 🌊 ${g.stats.saved} ตัว</div>
+    <div class="spsaved">${sp}</div>
+    <details><summary class="muted" style="cursor:pointer">ตัวเลขทั้งหมด</summary>
+      <table class="sum" style="margin-top:6px"><tr><th>ผู้เล่น</th><th>${g.cfg.winRule === 2 ? "🤝 รางช่วยเต่า" : "🐢 เหรียญเต่า"}</th><th>🔒</th><th>⚠️</th><th>สมบัติรวม</th><th>โดนพัง</th></tr>${rows}</table>
+      <p class="muted">ฟัก ${g.stats.hatched} · ลงทะเล ${g.stats.saved} · เสีย ${g.lost} (🦀 ${g.stats.lostBy.crab} · 🐦 ${g.stats.lostBy.bird} · 🌅 ค้างตอนรุ่งสาง ${g.stats.lostBy.dawn}) · พัง ${g.stats.busts} ครั้ง · แสงเจอเต่า ${g.stats.reveals} ครั้ง · เปิดการ์ด ${g.stats.cardsDrawn} ใบ · seed ${g.seed}</p></details>
+    <div style="display:flex; gap:8px; justify-content:center; margin-top:12px"><button class="primary big" onclick="$('summary').classList.add('hidden'); openSetup()">▶ เล่นอีกเกม</button><button class="big" onclick="$('summary').classList.add('hidden')">ดูกระดาน</button></div>`;
+  $("summary").classList.remove("hidden");
+}
+
+// ---------- แอนิเมชันช่วงสำคัญ (PLAN §10.5) · อ่านจาก G.events · ไม่แตะกติกา ----------
+const FX = {
+  on() { return $("animOn").checked && +$("speed").value > 0 && !UI.skipToMe; },
+  k() { const v = +$("speed").value; return v >= 900 ? 1.35 : v >= 450 ? 1 : 0.55; },
+  wait(ms) { return FX.on() ? sleep(ms * FX.k()) : Promise.resolve(); },
+  at(sx, sy, html, cls, ms) { // วางชิ้นเอฟเฟกต์บนพิกัดกระดาน
+    if (!FX.on()) return;
+    const [x, y] = floatPos(sx, sy), d = document.createElement("div");
+    d.className = "fx " + (cls || ""); d.innerHTML = html; d.style.left = x + "px"; d.style.top = y + "px";
+    $("fx").appendChild(d); setTimeout(() => d.remove(), (ms || 1400) * FX.k());
+  },
+  sq(path, sq) { return PT(sq > G.cfg.pathLen ? sqR(G.cfg.pathLen) + 20 : sqR(sq), ang(path)); },
+  async banner(html, cls, ms) {
+    if (!FX.on()) return;
+    const b = $("banner"); b.className = "banner show " + (cls || ""); b.innerHTML = html;
+    await sleep((ms || 1300) * FX.k()); b.className = "banner";
+  },
+  toPlayer(pid, html, cls) { // ตัวเลขลอยบนการ์ดผู้เล่น
+    if (!FX.on()) return;
+    const card = document.querySelector(`.pl[data-pid="${pid}"]`); if (!card) return;
+    const r = card.getBoundingClientRect(), d = document.createElement("div");
+    d.className = "fxp " + (cls || ""); d.innerHTML = html; d.style.left = (r.right - 70) + "px"; d.style.top = (r.top + 4) + "px";
+    document.body.appendChild(d); setTimeout(() => d.remove(), 1600 * FX.k());
+  },
+  async sweep(from, to) { // ลำแสงกวาดตามเข็ม
+    if (!FX.on()) return;
+    const a0 = from * 360 / NP, a1 = (to < from ? to + NP : to) * 360 / NP, T = 700 * FX.k(), t0 = performance.now();
+    await new Promise(res => { const step = now => { const p = Math.min(1, (now - t0) / T), e = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; UI.beamDeg = a0 + (a1 - a0) * e; const b = document.getElementById("beamG"); if (b) b.setAttribute("transform", `rotate(${UI.beamDeg.toFixed(2)} ${CX} ${CY})`); if (p < 1) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
+    UI.beamDeg = null;
+  },
+  shake() { if (!FX.on()) return; const m = document.querySelector("main"); m.classList.remove("shake"); void m.offsetWidth; m.classList.add("shake"); },
+  lossPulse() { const h = $("hdLost").parentElement; h.classList.remove("hit"); void h.offsetWidth; h.classList.add("hit"); },
+  async card(e) { // การ์ดอุปสรรคพลิก
+    if (!FX.on()) return;
+    const o = OBST[e.card], c = $("flipCard");
+    const what = e.lost ? `${o.icon} ${e.card === "crab" ? "ปูจับลูกเต่าตัวท้าย" : "นกโฉบลูกเต่าตัวหน้า"} · 💀 เสีย 1 ตัว`
+      : e.card === "trash" ? (e.sick ? `${SPECIES[e.sick.sp].th}กินขยะ → ป่วย ถอยกลับช่อง 1` : e.sq ? `ขยะวางขวางช่อง ${e.sq > G.cfg.pathLen ? "ทางลงทะเล" : e.sq}` : "ไม่มีลูกเต่า · การ์ดค้าง")
+      : e.card === "net" ? (e.victim ? "อวนจับลูกเต่าตัวหน้า ติดอยู่กับที่" : "ไม่มีลูกเต่า · การ์ดค้าง")
+      : e.card === "light" ? (e.victim ? `ลูกเต่าตัวหน้าหลงไปทาง ${PL(e.to)}` : "ไม่มีลูกเต่า · การ์ดค้าง") : "ไม่มีลูกเต่า · การ์ดค้าง";
+    c.className = "flip" + (e.dup ? " dup" : "");
+    c.innerHTML = `<div class="inner"><div class="back">🗼<small>หีบ ${G.chests[e.path].no}</small></div><div class="front"><div class="ic">${o.icon}</div><b>${o.name}</b><div class="eff">${what}</div>${e.dup ? `<div class="bustmark">💥 ซ้ำชนิด = พัง!</div>` : ""}<small>ใบที่ ${e.i + 1}/${e.n}</small></div></div>`;
+    await sleep(60); c.classList.add("show");
+    await sleep(350 * FX.k()); c.classList.add("turned");
+    if (e.victim) { const [x, y] = FX.sq(e.victim.path, e.victim.sq); FX.at(x, y, e.lost ? "💀" : e.card === "net" ? "🎣" : "💡", e.lost ? "boom" : "pop", 1500); }
+    if (e.sick) { const [x, y] = FX.sq(e.sick.path, e.sick.sq); FX.at(x, y, "🤢", "pop", 1500); }
+    if (e.card === "trash" && e.sq) { const [x, y] = FX.sq(e.path, e.sq); FX.at(x, y, "🗑️", "pop", 1400); }
+    if (e.lost) FX.lossPulse();
+    if (e.dup) FX.shake();
+    await sleep((e.dup ? 1700 : 1150) * FX.k());
+    c.className = "flip";
+  }
+};
+// เล่นเหตุการณ์ตั้งแต่ index `from`
+async function playEvents(from, token) {
+  const g = G, evs = g.events.slice(from);
+  for (const e of evs) {
+    if (token !== runToken || !FX.on()) return;
+    const ch = g.chests[e.path];
+    if (e.type === "hatch") {
+      const [x, y] = FX.sq(e.path, 1); FX.at(x, y, "🥚", "hatch", 1300);
+      await FX.banner(`🥚 → 🐢 <b>${SPECIES[e.sp].th}</b> ฟักที่หีบ ${G.chests[e.path].no} <small>${firstSpeciesFact(e.sp)}</small>`, "", 1700);
+    } else if (e.type === "empty") {
+      await FX.banner(`✨ แสงส่องทาง ${PL(e.path)}: ไม่มีลูกเต่า · ปลอดภัย ไม่มีสมบัติ`, "calm", 1200);
+    } else if (e.type === "decide") {
+      for (const id of e.stay) FX.toPlayer(id, "🧍 อยู่", "stay");
+      for (const id of e.leave) FX.toPlayer(id, "🏃 ถอย", "leave");
+      for (const id of (e.guard || [])) FX.toPlayer(id, "🛡️ เฝ้ารัง", "stay");
+      await FX.banner(`🃏 เปิดพร้อมกัน! · 🧍 อยู่ ${e.stay.length}${(e.guard || []).length ? ` · 🛡️ เฝ้ารัง ${e.guard.length}` : ""} · 🏃 ถอย ${e.leave.length}`, "", 1300);
+    } else if (e.type === "treasure") {
+      e.gains.forEach((v, i) => { if (v > 0) FX.toPlayer(i, `+${v} 💰`, "gold"); });
+      const [x, y] = PT(37, ang(e.path)); FX.at(x, y, `💰 ${e.total}`, "coin", 1500);
+      await FX.banner(`💰 หีบ ${G.chests[e.path].no} เปิดสมบัติ <b>${ch.per} × ${e.n} = ${e.total}</b>${e.rem ? ` · ค้าง ${e.rem}` : ""}`, "gold", 1400);
+    } else if (e.type === "card") {
+      await FX.card(e);
+    } else if (e.type === "bust") {
+      e.losses.forEach(i => FX.toPlayer(i, "💥 เสียสมบัติ", "bust"));
+      await FX.banner(`💥 <b>พัง!</b> ${OBST[e.card].icon} ซ้ำชนิด · คนที่อยู่เสียสมบัติยังไม่ปลอดภัยทั้งหมด`, "bust", 1700);
+    } else if (e.type === "light") {
+      await FX.sweep(e.from, e.to);
+    } else if (e.type === "dawn") {
+      for (const t of e.stuck) { const [x, y] = FX.sq(t.path, t.sq); FX.at(x, y, "💀", "boom", 1600); }
+      if (e.stuck.length) FX.lossPulse();
+      await FX.banner(`🌅 <b>รุ่งสาง!</b>${e.stuck.length ? ` · ลูกเต่าค้างบนบก ${e.stuck.length} ตัว = เสีย` : " · ไม่มีลูกเต่าค้างบนบก"}`, "dawn", 2000);
+    }
+  }
+}
+// ลงทะเล (เล่นทันทีหลัง action ไม่ต้องรอ)
+function splashSea(from) {
+  for (const e of G.events.slice(from)) if (e.type === "sea") {
+    const [x, y] = FX.sq(e.path, G.cfg.pathLen + 1); FX.at(x, y, "🌊", "splash", 1300);
+    if (e.pl != null) FX.toPlayer(e.pl, "+1 🐢", "coin");
+  }
+}
+// "รู้ไหม?" ครั้งแรกที่ชนิดนั้นฟัก (ข้อความจาก README §9.1.2 · ✅ เท่านั้น)
+const SP_FACT = { green:"74% ของเต่าทะเลเกยตื้นในอ่าวไทยตอนกลางเป็นเต่าตนุ (Prampramote 2022)", hawk:"สถานะ IUCN: ใกล้สูญพันธุ์อย่างยิ่ง (CR)", olive:"วางไข่ฝั่งอันดามันของไทย", leather:"ปี 2563 พบวางไข่ในไทย 11 รัง (พังงา 8 · ภูเก็ต 3)" };
+const seenSp = new Set();
+function firstSpeciesFact(sp) { if (seenSp.has(sp) || !SP_FACT[sp]) return ""; seenSp.add(sp); return `<br>🐢 รู้ไหม? ${SP_FACT[sp]}`; }
+
+// ---------- สอนเล่นรอบแรก (PLAN §9) ----------
+const TUT_SEED = 1; // seed นี้: การ์ดใบแรกของหีบ 2 = ขยะ (ไม่ฆ่าลูกเต่า · สอนเรื่องกันทาง/เก็บขยะได้)
+const Tut = {
+  on:false, step:0, t0:null, gateRes:null, TOTAL:10,
+  me() { return G.players.find(p => !p.bot); },
+  start() {
+    const defs = [{ name:"คุณ", bot:false }, { name:"บอท1", bot:true, persona:"balanced" }, { name:"บอท2", bot:true, persona:"cautious" }, { name:"บอท3", bot:true, persona:"greedy" }];
+    G = new Game({ traits:"C", layout:0 }, defs, TUT_SEED); // สอนด้วยกฎจริง (README §8.6 ชุด ค) UI = { sel:null, selPath:null, waitingHuman:false, hl:null };
+    if (humanTurnResolve) humanTurnResolve = null;
+    $("speed").value = "900";
+    ["setup", "summary", "decide", "help"].forEach(id => $(id).classList.add("hidden"));
+    this.on = true; this.step = 0;
+    runGame();
+  },
+  stop() {
+    this.on = false; this.step = 0; UI.hl = null; $("coach").classList.add("hidden");
+    if (this.gateRes) { const r = this.gateRes; this.gateRes = null; r(); }
+    if (G) renderAll();
+  },
+  show(n, html, btn) {
+    const c = $("coach"); c.classList.remove("hidden");
+    c.innerHTML = `<div class="cstep">🎓 สอนเล่น · ขั้น ${n}/${this.TOTAL}</div><div>${html}</div><div class="cbtns"><button onclick="Tut.stop()">ข้ามการสอน</button>${btn ? `<button class="primary" id="coachNext">${btn}</button>` : ""}</div>`;
+    if (btn) $("coachNext").onclick = () => this.next();
+  },
+  hl(h) { UI.hl = h; renderAll(); },
+  next() {
+    if (this.gateRes) { const r = this.gateRes; this.gateRes = null; r(); return; }
+    if (this.step === 1) this.go(2);
+  },
+  gate() { return new Promise(r => { this.gateRes = r; }); },
+  lightName() { const ch = G.chests[G.light]; return `ทาง ${PL(G.light)} (${TIER[ch.tier].icon} หีบ ${ch.no} ${ch.name})`; },
+  go(n) {
+    this.step = n; const g = G, me = this.me();
+    if (n === 1) { this.hl(null); this.show(1, `ยินดีต้อนรับขอรับ! ตรงกลางคือ 🗼 <b>ประภาคาร</b> · เส้น 7 เส้นคือเส้นทางจากหีบ 7 ใบออกไป <b>ทะเล</b> (ขอบนอก) · <b>ลำแสงสีเหลือง</b> = แสงกำลังส่อง${this.lightName()}<br>ต้นรอบ หีบที่แสงส่องเพิ่ง <b>ฟักลูกเต่า 🐢</b> 1 ตัว · งานของทั้งโต๊ะคือพาลูกเต่าลงทะเลก่อนรุ่งสาง (14 รอบ) · เสียครบ 4 ตัว = แพ้ทั้งโต๊ะ<br><span class="muted">แถบบนสุด = เวลาจากกลางคืนถึงรุ่งสาง · วง 💀 = ลูกเต่าที่เสีย · ชี้เมาส์ที่หีบเพื่อดูข้อมูลหีบ</span>`, "ถัดไป ▶"); }
+    if (n === 2) { const t0 = g.turtles.find(t => t.id === this.t0); this.hl({ turtle:this.t0 }); this.show(2, `${t0 ? `<span class="tutsp">${turtleSVG(t0.sp, { size:"22px" })} ลูกเต่าตัวนี้คือ <b>${SPECIES[t0.sp].th}</b> · ลูกเต่าแต่ละชนิดมีความสามารถของตัวเอง (สอนท้ายบท)</span><br>` : ""}ตอนนี้เป็น <b>ตาของคุณ</b> มี <b>${g.cfg.ap} แต้ม</b> · ลูกเต่าเป็นของกลาง ใครพาตัวไหนก็ได้<br>👉 <b>คลิกลูกเต่าที่กะพริบ</b> บนกระดาน`); }
+    if (n === 3) { this.hl({ turtle:this.t0 }); this.show(3, `<b>วงสีทอง</b> ขึ้นตรงช่องที่ลูกเต่าไปได้ · ป้ายเลขบนวงคือแต้มที่ใช้ · ชี้วงค้างไว้จะเห็น <b>เงาลูกเต่า</b> · คลิกวงเพื่อพาไป<br>✨ ลูกเต่าในแสง <b>ตาพร่า</b>: เดิน 1 ช่องใช้ <b>2 แต้ม</b> · ข้ามออกจากแสงใช้ <b>3 แต้ม</b> (ปลอดภัยจากอุปสรรค)<br>🐣 แต่ตัวนี้ <b>เพิ่งฟักรอบนี้</b> ตาพร่าหนักกว่า → <b>ย้ายข้างไม่ได้</b> จนรอบหน้า (เดินหน้าได้อย่างเดียว) · แสงจึงเจอลูกเต่าเกือบทุกรอบ<br>👉 รอบนี้ลองคลิก <b>วงช่องถัดไปบนทางเดิม</b> (เดิน 1 ช่อง) ดูขอรับ`); }
+    if (n === 4) { this.hl({ chest:g.light }); this.show(4, `เหลือ ${g.apLeft} แต้ม · <b>สมบัติ</b> จะออกจากหีบตอนท้ายรอบ ถ้าแสงยังเจอลูกเต่า · แต่ได้เฉพาะคนที่ <b>หมาก</b> ยืนอยู่บนทางนั้น<br>👉 <b>คลิกหีบที่กะพริบ</b> แล้วกดปุ่มลอย <b>🚶 ย้ายหมากมาทางนี้</b> (1 แต้ม)`); }
+    if (n === 5) { this.hl(null); this.show(5, `${g.apLeft > 0 ? `ยังเหลือ ${g.apLeft} แต้ม ใช้ต่อได้ หรือ` : "แต้มหมดแล้ว"} 👉 กด <b>จบตา ▶</b> ในแผงตาเล่น (หรือกด <b>Space</b>)`); }
+  },
+  ev(type, arg) {
+    if (!this.on || !G) return;
+    const g = G, me = this.me();
+    if (type === "roundStart" && g.round === 1 && this.step === 0) { this.t0 = g.turtles[g.turtles.length - 1].id; this.go(1); return; }
+    if (g.round !== 1) return;
+    if (type === "select" && this.step <= 2 && UI.sel) { this.go(3); return; }
+    if (type === "act") {
+      if (arg.kind === "pawn" && me.pawn === g.light) { this.go(5); return; }
+      if (this.step <= 3 && (arg.kind === "walk" || arg.kind === "cross")) { if (me.pawn === g.light || g.apLeft === 0) this.go(5); else this.go(4); return; }
+      if (g.apLeft === 0) this.go(5);
+      return;
+    }
+    if (type === "endTurn") { this.hl(null); this.step = 6; this.show(6, `ตาของคุณจบแล้ว · ต่อไปเป็นตาของบอท`); return; }
+    if (type === "botTurn") { this.show(6, `<b>${arg.name}</b> กำลังเล่น… (ในรอบสอน บอทจะรอดูก่อน ไม่ทำอะไร · ในเกมจริงแผง <b>ตาเล่น</b> จะบอกทีละ action ว่าบอททำอะไร ลูกเต่าที่บอทพาจะเรืองสีทอง · กด ⏩ เร่ง หรือ ⏭ ข้ามถึงตาคุณได้ — ที่เห็นลูกเต่าขยับเองก็คือบอทเล่นอยู่นั่นเอง)`); return; }
+    if (type === "decide") { this.step = 7; this.show(7, `แสงยังเจอลูกเต่า และหมากของคุณยืนอยู่ในแสง → ต้องเลือก (ทุกคนเลือกลับพร้อมกัน) · ดู <b>โอกาสพัง %</b> ในหน้าต่างช่วยตัดสินใจ<br>🧍 <b>อยู่</b> = ได้แบ่งสมบัติ แต่ถ้าอุปสรรคโผล่ <b>ชนิดซ้ำ</b> กับที่ค้างบนทาง = 💥 <b>พัง</b> เสียสมบัติที่ยังไม่ปลอดภัยหมด<br>🏃 <b>ถอย</b> = เก็บสมบัติเข้าช่องปลอดภัย หมากกลับฐาน<br>👉 รอบนี้ทางยังไม่มีอุปสรรคค้าง จึงพังไม่ได้ · ลองกด <b>อยู่</b>`); return; }
+  },
+  async afterResolve(mark) {
+    if (this.on) this.step = 8;
+    if (G.round !== 1) return;
+    const g = G, me = this.me();
+    const lines = g.logs.slice(mark).map(l => `• ${l.msg}`).join("<br>");
+    let why;
+    if (!g.turtlesOn(g.light).length && !lines.includes("💰")) why = `รอบนี้ทางที่แสงส่องไม่มีลูกเต่าแล้ว → <b>ไม่มีสมบัติ ไม่มีอุปสรรค</b> (การพาลูกเต่าหนีแสง = ปลอดภัย แต่ไม่มีใครได้สมบัติ)`;
+    else if (me.pawn !== g.light && me.unsafe === 0 && me.safe === 0) why = `หมากของคุณไม่ได้ยืนในแสง จึง <b>ไม่ได้สมบัติ</b> รอบนี้ · ถ้าอยากได้ ต้องใช้แต้มย้ายหมากไปยืนทางที่แสงจะส่อง`;
+    else why = `คุณได้สมบัติ <b>${me.unsafe}</b> เข้าช่อง ⚠️ <b>ยังไม่ปลอดภัย</b> (ดูแผงผู้เล่น) · จะปลอดภัยเมื่อเลือก "ถอย" ในรอบที่แสงส่องทางที่คุณยืน`;
+    const sick = lines.includes("กินขยะ") ? `<br>🗑️🤢 <b>เต่าตนุกินขยะ!</b> ตนุเข้าใจผิดว่าขยะเป็นอาหาร → ป่วย ถอยกลับช่อง 1 · แต่ขยะใบนั้นก็หายไปด้วย ไม่ขวางทาง` : "";
+    const trash = sick ? sick : lines.includes("🗑️") ? `<br>🗑️ ขยะวางขวางช่องหน้าลูกเต่า → เดินผ่านไม่ได้ · ${me.pawn === g.light ? "หมากคุณอยู่ทางนี้ จึง <b>เก็บขยะได้ 1 แต้ม</b> ในตาหน้า" : "ต้องมีคนย้ายหมากมาทางนี้ก่อน จึงจะ <b>เก็บขยะ (1 แต้ม)</b> ได้"}` : "";
+    this.show(8, `<b>ท้ายรอบ: แสงเจอเต่า</b> <span class="muted">(การ์ดที่พลิกกลางกระดานเมื่อกี้)</span><br>${lines || "• (ไม่มีอะไรเกิดขึ้น)"}<br>${why}${trash}<br><span class="muted">อุปสรรคที่เปิดแล้วจะค้างบนทาง · ครั้งหน้าที่แสงกลับมา ถ้าโผล่ชนิดเดิมอีก = พัง</span>`, "ถัดไป ▶");
+    await this.gate();
+  },
+  async afterRound() {
+    if (!this.on || G.round !== 2) return;
+    this.step = 9;
+    const g = G;
+    this.show(9, `<b>จบรอบ 1</b> · แสงหมุนตามเข็มนาฬิกาไป${this.lightName()} (รู้ล่วงหน้าได้ทุกรอบ) · ความมืด +1 · ผู้เล่นคนแรกเลื่อนไปทางซ้าย<br>ทุกรอบเป็นแบบนี้: <b>ฟัก → เล่นคนละ ${g.cfg.ap} แต้ม → อยู่/ถอย → แสงเจอเต่า → แสงหมุน</b><br>ชนะ: ถ้าทั้งโต๊ะรอด คะแนน = สมบัติ + 🤝 รางช่วยเต่า ÷ 2 (ทุกแต้มที่ใช้เดิน/ย้าย/ปลดอวนลูกเต่า) มากสุดชนะ · แพ้ทั้งโต๊ะ = ไม่มีใครชนะ · ดูกฎทั้งหมดได้ที่ปุ่ม <b>❓ วิธีเล่น</b> · ยังเหลืออีกเรื่องเดียวขอรับ`, "ถัดไป ▶");
+    await this.gate();
+    // ขั้น 10: ความสามารถชนิดเต่า (README §8.6)
+    this.step = 10;
+    const where = sp => g.chests.filter((ch, i) => g.chestSp[i] === sp).map(ch => ch.no).sort((a, b) => a - b).join(" · ");
+    const row = sp => `<tr><td>${turtleSVG(sp, { size:"26px" })}</td><td><b>${SPECIES[sp].th}</b><br><span class="muted">หีบ ${where(sp)}</span></td><td>${TRAIT_TXT[g.traits[sp][0]]}</td></tr>`;
+    this.hl(null);
+    this.show(10, `<b>ลูกเต่าแต่ละชนิดมีความสามารถ 1 อย่าง</b> (ได้แรงบันดาลใจจากเต่าทะเลไทยจริง)<table class="tuttr">${["green","hawk","olive","leather"].map(row).join("")}</table><span class="muted">ชี้ที่หีบเพื่อดูว่าหีบนั้นฟักชนิดไหน · ดูซ้ำได้ที่ ❓ วิธีเล่น · เล่นต่อเองได้เลยขอรับ!</span>`, "จบการสอน ✔");
+    await this.gate();
+    $("speed").value = "450"; this.stop();
+  }
+};
+window.Tut = Tut;
+
+// ---------- setup ----------
+function openSetup() { $("setup").classList.remove("hidden"); }
+function openHelp() { $("help").classList.remove("hidden"); }
+function closeHelp() { $("help").classList.add("hidden"); }
+function showHelpTab(k) { document.querySelectorAll(".hsec").forEach(s => s.classList.toggle("hidden", s.id !== "h_" + k)); document.querySelectorAll(".htabs button").forEach(b => b.classList.toggle("primary", b.dataset.h === k)); }
+function readCfg() { const c = {}; for (const k in DEFAULT_CFG) { const v = parseInt($("cfg_" + k).value); c[k] = (k === "ap" || k === "newbornDazzle" || k === "remMode" || k === "herdBan" || k === "lastHatchSafe" || k === "guardTokens" || k === "winRule" || k === "coinWeight" || k === "crowdCards" || k === "guardAP" || k === "layout" || k === "redLight") ? Math.max(0, isNaN(v) ? 0 : v) : Math.max(1, v || DEFAULT_CFG[k]); } c.traits = $("sTraits") ? $("sTraits").value : ""; return c; }
+function readPersonas(n) { return [...document.querySelectorAll(".persona")].slice(0, n).map(s => s.value === "random" ? ["cautious","balanced","greedy"][Math.floor(Math.random()*3)] : s.value); }
+(function initSetup() {
+  $("cfgFields").innerHTML = Object.keys(DEFAULT_CFG).map(k => `<label>${CFG_LABELS[k]} <input id="cfg_${k}" type="number" min="${(k === "ap" || k === "newbornDazzle" || k === "remMode" || k === "herdBan" || k === "lastHatchSafe" || k === "guardTokens" || k === "winRule" || k === "coinWeight" || k === "crowdCards" || k === "guardAP" || k === "layout" || k === "redLight") ? 0 : 1}" value="${DEFAULT_CFG[k]}"></label>`).join("");
+  document.querySelectorAll(".persona").forEach(s => s.innerHTML = `<option value="random">🎲 สุ่ม</option>` + Object.entries(PERSONAS).map(([k, v]) => `<option value="${k}">${v.icon} ${v.th}</option>`).join(""));
+  $("btnNew").onclick = openSetup;
+  // ปุ่มเลือกจำนวนผู้เล่น (PLAN §10.7) ↔ ช่องในโหมดนักออกแบบ
+  const syncSeat = () => { const b = +$("sBots").value, h = +$("sHumans").value; document.querySelectorAll(".seat button").forEach(x => x.classList.toggle("on", h === 1 && +x.dataset.n === b)); $("bot3lbl").classList.toggle("hidden", b < 3); };
+  document.querySelectorAll(".seat button").forEach(x => x.onclick = () => { $("sBots").value = x.dataset.n; $("sHumans").value = "1"; syncSeat(); });
+  $("sBots").onchange = syncSeat; $("sHumans").onchange = syncSeat; syncSeat();
+  document.querySelectorAll(".htabs button").forEach(b => b.onclick = () => showHelpTab(b.dataset.h));
+  // คีย์ลัด (PLAN §10.4): Space = จบตา · Esc = ปิดวิธีเล่น / ยกเลิกเลือก
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") { if (!$("help").classList.contains("hidden")) closeHelp(); else if (G && UI.waitingHuman) UI_clearSel(); return; }
+    if (e.key !== " " || e.repeat) return;
+    if (e.target.closest && e.target.closest("input,select,textarea")) return;
+    const modal = ["decide", "summary", "setup", "help"].some(id => !$(id).classList.contains("hidden"));
+    if (G && UI.waitingHuman && !modal) { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); UI_endTurn(); }
+  });
+  $("btnStart").onclick = () => {
+    const humans = +$("sHumans").value, bots = +$("sBots").value;
+    const seedTxt = $("sSeed").value.trim(); const seed = seedTxt ? (parseInt(seedTxt) >>> 0) : (Math.floor(Math.random() * 1e9));
+    const pers = readPersonas(bots);
+    const defs = []; if (humans) defs.push({ name:"คุณ", bot:false });
+    pers.forEach((p, i) => defs.push({ name:`บอท${i+1}`, bot:true, persona:p }));
+    Tut.stop();
+    G = new Game(readCfg(), defs, seed); UI = { sel:null, selPath:null, waitingHuman:false };
+    if (humanTurnResolve) humanTurnResolve = null;
+    $("setup").classList.add("hidden"); $("summary").classList.add("hidden"); $("decide").classList.add("hidden");
+    runGame();
+  };
+  $("btnSim").onclick = () => {
+    const N = Math.min(5000, Math.max(1, +$("simN").value || 200));
+    const bots = Math.max(2, +$("sBots").value + (+$("sHumans").value));
+    const sel = [...document.querySelectorAll(".persona")].map(s => s.value);
+    const pers = Array.from({ length: bots }, (_, i) => sel[i] || "random");
+    $("simOut").textContent = "กำลังจำลอง…";
+    setTimeout(() => {
+      const t0 = performance.now();
+      const a = simulate(N, readCfg(), pers, Math.floor(Math.random() * 1e9));
+      const pct = x => (100 * x / a.games).toFixed(1) + "%";
+      const wr = Object.keys(a.plays).map(k => `${PERSONAS[k].icon} ${PERSONAS[k].th}: ชนะ ${(100 * (a.wins[k]||0) / a.plays[k]).toFixed(1)}% ต่อที่นั่ง`).join(" · ");
+      $("simOut").innerHTML = `<b>จำลอง ${a.games} เกม (${bots} บอท) ใน ${((performance.now()-t0)/1000).toFixed(1)} วิ</b><br>
+        แพ้ทั้งโต๊ะ <b>${pct(a.lose)}</b> (จบก่อนรุ่งสาง ${pct(a.endEarly)}) · ลูกเต่าเสียเฉลี่ย <b>${(a.lost/a.games).toFixed(2)}</b> (🦀 ${(a.lostBy.crab/a.games).toFixed(2)} · 🐦 ${(a.lostBy.bird/a.games).toFixed(2)} · 🌅 ${(a.lostBy.dawn/a.games).toFixed(2)}) · ลงทะเลเฉลี่ย ${(a.saved/a.games).toFixed(2)} · พังเฉลี่ย ${(a.busts/a.games).toFixed(2)} ครั้ง/เกม · สมบัติเฉลี่ย ${(a.treasure/a.games/bots).toFixed(1)}/คน<br>${wr}`;
+    }, 30);
+  };
+  $("btnTests").onclick = () => {
+    const res = runTests(); const pass = res.filter(r => r.pass).length;
+    $("tests").innerHTML = `<b>ทดสอบกฎ: ผ่าน ${pass}/${res.length}</b>` + res.map(r => `<div class="${r.pass ? "ok" : "fail"}">${r.pass ? "✅" : "❌"} ${r.name} ${r.extra ? "<span class=muted>(" + r.extra + ")</span>" : ""}</div>`).join("");
+  };
+  if (location.hash === "#test") $("btnTests").click();
+})();
+</script>
+</body>
+</html>
